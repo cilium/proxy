@@ -263,6 +263,7 @@ envoy_cc_test(
         ":cilium_http_integration_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
+        "@abseil-cpp//absl/status",
         "@envoy//source/extensions/clusters/logical_dns:logical_dns_cluster_lib",
         "@envoy//source/extensions/clusters/original_dst:original_dst_cluster_lib",
         "@envoy//source/extensions/clusters/static:static_cluster_lib",

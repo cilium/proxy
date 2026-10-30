@@ -27,10 +27,11 @@
 #include "test/test_common/environment.h"
 #include "test/test_common/utility.h"
 
+#include "absl/status/status.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "cilium/api/accesslog.pb.h"
-#include "cilium/host_map.h"
+#include "cilium/policy_host_map.h"
 #include "cilium/secret_watcher.h"
 #include "tests/bpf_metadata.h" // host_map_config
 #include "tests/cilium_http_integration.h"
@@ -409,7 +410,7 @@ public:
 
   std::string testPolicyFmt() override { return "version_info: \"0\""; }
 
-  void invalidHostMap(const std::string& config, const char* exmsg) {
+  void invalidHostMap(const std::string& config, const char* error_message) {
     std::string path = TestEnvironment::writeStringToFileForTest("host_map_fail.yaml", config);
     envoy::service::discovery::v3::DiscoveryResponse message;
     Cilium::PolicyHostDecoder host_decoder;
@@ -425,9 +426,8 @@ public:
                                   host_decoder, message.resources(), message.version_info()),
                               std::unique_ptr<Config::DecodedResourcesWrapper>);
 
-    EXPECT_THROW_WITH_MESSAGE(
-        EXPECT_TRUE(hmap.onConfigUpdate(decoded_resources->refvec_, message.version_info()).ok()),
-        EnvoyException, exmsg);
+    EXPECT_EQ(absl::InvalidArgumentError(error_message),
+              hmap.onConfigUpdate(decoded_resources->refvec_, message.version_info()));
   }
 };
 
@@ -483,6 +483,18 @@ resources:
   EXPECT_EQ(hmap->resolve(Network::Address::Ipv6Instance("beef:0:0:1::").ip()), 11);
   EXPECT_EQ(hmap->resolve(Network::Address::Ipv6Instance("beef:0:0:1::42").ip()), 11);
   EXPECT_EQ(hmap->resolve(Network::Address::Ipv6Instance("beef:0:0:2::").ip()), 12);
+
+  Protobuf::RepeatedPtrField<std::string> invalid_removals;
+  invalid_removals.Add("173x");
+  EXPECT_EQ(absl::InvalidArgumentError("Invalid removed resource name '173x'"),
+            hmap->onConfigUpdate({}, invalid_removals, "1"));
+  EXPECT_EQ(hmap->resolve(Network::Address::Ipv4Instance("192.168.0.1").ip()), 173);
+
+  Protobuf::RepeatedPtrField<std::string> removed_resources;
+  removed_resources.Add("173");
+  EXPECT_TRUE(hmap->onConfigUpdate({}, removed_resources, "1").ok());
+  EXPECT_EQ(hmap->resolve(Network::Address::Ipv4Instance("192.168.0.1").ip()), 12);
+  EXPECT_EQ(hmap->resolve(Network::Address::Ipv6Instance("f00d::1").ip()), 12);
 }
 
 TEST_P(HostMapTest, HostMapInvalidNonCIDRBits) {
