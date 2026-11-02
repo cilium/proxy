@@ -48,7 +48,7 @@ absl::Status insertHosts(HostMapBuilder& map, const cilium::NetworkPolicyHosts& 
 
 uint64_t PolicyHostMap::instance_id_ = 0;
 
-PolicyHostMap::PolicyHostMap(Server::Configuration::CommonFactoryContext& context,
+PolicyHostMap::PolicyHostMap(Server::Configuration::ServerFactoryContext& context,
                              const envoy::config::core::v3::ConfigSource& config_source,
                              bool subscribe)
     : ManagedGrpcSubscription(
