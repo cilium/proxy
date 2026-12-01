@@ -153,11 +153,22 @@ envoy_benchmark_test(
 )
 
 envoy_cc_test(
+    name = "versioned_test",
+    srcs = ["versioned_test.cc"],
+    deps = [
+        "//cilium:versioned_lib",
+    ],
+)
+
+envoy_cc_test(
     name = "bpf_metadata_config_test",
     srcs = ["bpf_metadata_config_test.cc"],
     deps = [
         ":bpf_metadata_lib",
+        ":cilium_test_peer_lib",
+        "//cilium/api:npds_cc_proto",
         "@envoy//envoy/network:filter_interface",
+        "@envoy//test/mocks/config:config_mocks",
         "@envoy//test/mocks/server:listener_factory_context_mocks",
     ],
 )
@@ -263,6 +274,7 @@ envoy_cc_test(
         ":cilium_http_integration_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
+        "@abseil-cpp//absl/status",
         "@envoy//source/extensions/clusters/logical_dns:logical_dns_cluster_lib",
         "@envoy//source/extensions/clusters/original_dst:original_dst_cluster_lib",
         "@envoy//source/extensions/clusters/static:static_cluster_lib",
