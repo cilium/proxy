@@ -79,7 +79,8 @@ while [ "${running}" -gt 0 ]; do
 done
 
 if [ "${fix}" -eq 1 ] && [ -n "$(ls -A "${fixes_dir}")" ]; then
-  "${CLANG_APPLY_REPLACEMENTS}" "${format_opts[@]}" "${fixes_dir}"
+  # Match LLVM's run-clang-tidy so multiple includes can be inserted at the same offset.
+  "${CLANG_APPLY_REPLACEMENTS}" -ignore-insert-conflict "${format_opts[@]}" "${fixes_dir}"
 fi
 
 exit "${status}"
