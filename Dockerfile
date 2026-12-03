@@ -15,7 +15,7 @@ ARG ARCHIVE_IMAGE=builder-fresh
 # make. The downloaded lld links against the host libxml2, and the clang-tidy
 # helper scripts run the host python3.
 #
-FROM --platform=$BUILDPLATFORM docker.io/library/ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS builder-base
+FROM --platform=$BUILDPLATFORM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS builder-base
 LABEL maintainer="maintainer@cilium.io"
 ARG BUILDARCH
 RUN apt-get update && \
@@ -134,7 +134,7 @@ COPY --from=run-clang-tidy-fix /cilium/proxy/*.txt /
 #
 # Extract installed cilium-envoy binaries to an otherwise empty image
 #
-FROM docker.io/library/ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289
+FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 LABEL maintainer="maintainer@cilium.io"
 # install ca-certificates package
 RUN apt-get update && apt-get upgrade -y \
