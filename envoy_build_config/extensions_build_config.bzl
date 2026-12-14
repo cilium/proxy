@@ -342,7 +342,7 @@ EXTENSIONS = {
     # "envoy.tracers.zipkin":                             "//source/extensions/tracers/zipkin:config",
     # "envoy.tracers.xray":                               "//source/extensions/tracers/xray:config",
     # "envoy.tracers.skywalking":                         "//source/extensions/tracers/skywalking:config",
-    # "envoy.tracers.opentelemetry":                      "//source/extensions/tracers/opentelemetry:config",
+    "envoy.tracers.opentelemetry":                      "//source/extensions/tracers/opentelemetry:config",
     # "envoy.tracers.fluentd":                            "//source/extensions/tracers/fluentd:config",
     # "envoy.tracers.dynamic_modules":                    "//source/extensions/tracers/dynamic_modules:config",
 
@@ -361,8 +361,8 @@ EXTENSIONS = {
     # "envoy.tracers.opentelemetry.samplers.cel":                           "//source/extensions/tracers/opentelemetry/samplers/cel:config",
     # "envoy.tracers.opentelemetry.samplers.always_on":                     "//source/extensions/tracers/opentelemetry/samplers/always_on:config",
     # "envoy.tracers.opentelemetry.samplers.dynatrace":                     "//source/extensions/tracers/opentelemetry/samplers/dynatrace:config",
-    # "envoy.tracers.opentelemetry.samplers.parent_based":                  "//source/extensions/tracers/opentelemetry/samplers/parent_based:config",
-    # "envoy.tracers.opentelemetry.samplers.trace_id_ratio_based":          "//source/extensions/tracers/opentelemetry/samplers/trace_id_ratio_based:config",
+    "envoy.tracers.opentelemetry.samplers.parent_based":                  "//source/extensions/tracers/opentelemetry/samplers/parent_based:config",
+    "envoy.tracers.opentelemetry.samplers.trace_id_ratio_based":          "//source/extensions/tracers/opentelemetry/samplers/trace_id_ratio_based:config",
 
     #
     # Transport sockets
