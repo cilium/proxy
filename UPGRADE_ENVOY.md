@@ -43,7 +43,6 @@ The easiest way to do this is to apply the patches on top of `envoyproxy/envoy` 
 $ git am ../../cilium/proxy/patches/0001-network-Add-callback-for-upstream-authorization.patch
 $ git am ../../cilium/proxy/patches/0002-listener-add-socket-options.patch
 $ git am ../../cilium/proxy/patches/0003-original_dst_cluster-Avoid-multiple-hosts-for-the-sa.patch
-$ git am ../../cilium/proxy/patches/0004-thread_local-reset-slot-in-worker-threads-first.patch
 $ git am ../../cilium/proxy/patches/0005-http-header-expose-attribute.patch
 $ git am ../../cilium/proxy/patches/0006-liburing-arm-build.patch
 
