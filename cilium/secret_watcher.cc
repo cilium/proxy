@@ -28,6 +28,7 @@
 #include "absl/status/status.h"
 #include "absl/synchronization/mutex.h"
 #include "cilium/api/npds.pb.h"
+#include "cilium/worker_barrier.h"
 
 namespace Envoy {
 namespace Cilium {
@@ -90,9 +91,7 @@ absl::Status SecretWatcher::store() {
     std::string* p = new std::string(string_or_error.value());
     std::string* old = ptr_.exchange(p, std::memory_order_release);
     if (old != nullptr) {
-      // Delete old value after all worker threads have scheduled
-      context_.serverFactoryContext().threadLocal().runOnAllWorkerThreads([]() {},
-                                                                          [old]() { delete old; });
+      runAfterWorkers(context_.serverFactoryContext(), [old]() { delete old; });
     }
   }
   return absl::OkStatus();

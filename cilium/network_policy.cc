@@ -36,7 +36,6 @@
 #include "envoy/ssl/context_config.h"
 #include "envoy/stats/scope.h"
 #include "envoy/stats/stats_macros.h"
-#include "envoy/thread_local/thread_local.h"
 #include "envoy/type/matcher/v3/metadata.pb.h"
 
 #include "source/common/common/assert.h"
@@ -66,6 +65,7 @@
 #include "cilium/grpc_subscription.h"
 #include "cilium/ipcache.h"
 #include "cilium/secret_watcher.h"
+#include "cilium/worker_barrier.h"
 
 namespace {
 
@@ -340,15 +340,6 @@ public:
   void tlsWrapperMissingPolicyInc() const { stats_.tls_wrapper_missing_policy_.inc(); }
 
 protected:
-  // run the given function after all the threads have scheduled
-  void runAfterAllThreads(std::function<void()> cb) const {
-    // We can guarantee the callback 'cb' runs in the main thread after all worker threads have
-    // entered their event loop, and thus relinquished all state, such as policy lookup results that
-    // were stored in their call stack, by posting and empty function to their event queues and
-    // waiting until all of them have returned, as managed by 'runOnAllWorkerThreads'.
-    context_.threadLocal().runOnAllWorkerThreads([]() {}, cb);
-  }
-
   void reopenIpcache();
 
   void validatePolicy(const std::string& resource_name, const cilium::NetworkPolicy& config,
@@ -2145,7 +2136,7 @@ void NetworkPolicyMapImpl::scheduleDeferredDeletion(const PolicyMapSnapshot* old
   }
   const auto weak_this = weakFromThis();
 
-  runAfterAllThreads([old_policy_map, weak_this]() {
+  runAfterWorkers(context_, [old_policy_map, weak_this]() {
     // Clean-up in the main thread after all worker threads have scheduled.
     delete old_policy_map;
 
