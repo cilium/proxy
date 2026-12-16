@@ -162,6 +162,26 @@ envoy_benchmark_test(
 )
 
 envoy_cc_test(
+    name = "thread_local_test",
+    srcs = ["thread_local_test.cc"],
+    repository = "@envoy",
+    deps = [
+        "//cilium:worker_barrier_lib",
+        "@envoy//envoy/api:api_interface",
+        "@envoy//envoy/event:dispatcher_interface",
+        "@envoy//source/common/common:thread_lib",
+        "@envoy//source/common/init:manager_lib",
+        "@envoy//source/common/router:rds_lib",
+        "@envoy//source/common/thread_local:thread_local_lib",
+        "@envoy//test/mocks/server:server_factory_context_mocks",
+        "@envoy//test/test_common:thread_factory_for_test_lib",
+        "@envoy//test/test_common:utility_lib",
+        "@envoy_api//envoy/config/route/v3:pkg_cc_proto",
+        "@envoy_api//envoy/extensions/filters/network/http_connection_manager/v3:pkg_cc_proto",
+    ],
+)
+
+envoy_cc_test(
     name = "bpf_metadata_config_test",
     srcs = ["bpf_metadata_config_test.cc"],
     repository = "@envoy",
