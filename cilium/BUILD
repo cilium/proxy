@@ -34,8 +34,6 @@ envoy_cc_library(
         "network_policy.cc",
         "secret_watcher.cc",
         "secret_watcher.h",
-        "worker_barrier.cc",
-        "worker_barrier.h",
     ],
     hdrs = [
         "network_policy.h",
@@ -47,6 +45,7 @@ envoy_cc_library(
         "//cilium:conntrack_lib",
         "//cilium:grpc_subscription_lib",
         "//cilium:ipcache_lib",
+        "//cilium:worker_barrier_lib",
         "//cilium/api:npds_cc_proto",
         "@envoy//envoy/common:optref_lib",
         "@envoy//envoy/server:factory_context_interface",
@@ -65,6 +64,22 @@ envoy_cc_library(
         "@envoy//source/common/tls:server_context_config_lib",
         "@envoy//source/server:transport_socket_config_lib",
         "@envoy_api//envoy/type/matcher/v3:pkg_cc_proto",
+    ],
+)
+
+envoy_cc_library(
+    name = "worker_barrier_lib",
+    srcs = ["worker_barrier.cc"],
+    hdrs = ["worker_barrier.h"],
+    repository = "@envoy",
+    deps = [
+        "@envoy//envoy/common:optref_lib",
+        "@envoy//envoy/event:dispatcher_interface",
+        "@envoy//envoy/server:factory_context_interface",
+        "@envoy//envoy/singleton:instance_interface",
+        "@envoy//envoy/singleton:manager_interface",
+        "@envoy//envoy/thread_local:thread_local_interface",
+        "@envoy//envoy/thread_local:thread_local_object",
     ],
 )
 
