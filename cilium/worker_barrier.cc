@@ -17,12 +17,18 @@ namespace {
 
 SINGLETON_MANAGER_REGISTRATION(cilium_worker_barrier);
 
-struct WorkerBarrier : Singleton::Instance {
+class WorkerBarrier : public Singleton::Instance {
+public:
   explicit WorkerBarrier(ThreadLocal::SlotAllocator& allocator) : slot_(allocator) {
     // The slot must be initialized on each thread before runOnAllThreads can read it.
     slot_.set([](Event::Dispatcher&) { return ThreadLocal::ThreadLocalObjectSharedPtr{}; });
   }
 
+  void runAfterWorkers(const std::function<void()>& callback) {
+    slot_.runOnAllThreads([](OptRef<ThreadLocal::ThreadLocalObject>) {}, callback);
+  }
+
+private:
   ThreadLocal::TypedSlot<> slot_;
 };
 
@@ -34,7 +40,7 @@ void runAfterWorkers(Server::Configuration::ServerFactoryContext& context,
   auto barrier = context.singletonManager().getTyped<WorkerBarrier>(
       SINGLETON_MANAGER_REGISTERED_NAME(cilium_worker_barrier),
       [&context] { return std::make_shared<WorkerBarrier>(context.threadLocal()); }, /*pin=*/true);
-  barrier->slot_.runOnAllThreads([](OptRef<ThreadLocal::ThreadLocalObject>) {}, callback);
+  barrier->runAfterWorkers(callback);
 }
 
 } // namespace Cilium
