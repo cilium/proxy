@@ -58,6 +58,7 @@ envoy_cc_library(
         "@envoy//source/common/network:address_lib",
         "@envoy//source/common/protobuf:arena_wrapped_proto_lib",
         "@envoy//source/common/router:config_utility_lib",
+        "@envoy//source/common/runtime:runtime_features_lib",
         "@envoy//source/common/stats:timespan_lib",
         "@envoy//source/common/tls:context_config_lib",
         "@envoy//source/common/tls:server_context_config_lib",

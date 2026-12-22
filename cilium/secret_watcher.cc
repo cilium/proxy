@@ -1,6 +1,7 @@
 #include "cilium/secret_watcher.h"
 
 #include <fmt/format.h>
+#include <openssl/crypto.h>
 
 #include <atomic>
 #include <chrono>
@@ -21,11 +22,16 @@
 #include "source/common/common/thread.h"
 #include "source/common/config/datasource.h"
 #include "source/common/protobuf/utility.h"
+#include "source/common/runtime/runtime_features.h"
 #include "source/common/tls/context_config_impl.h"
 #include "source/common/tls/server_context_config_impl.h"
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
+#include "absl/strings/match.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/str_split.h"
+#include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 #include "cilium/api/npds.pb.h"
 #include "cilium/worker_barrier.h"
@@ -53,6 +59,20 @@ secretProvider(Server::Configuration::TransportSocketFactoryContext& context,
       getSDSConfig(sds_name, config_source);
   return context.serverFactoryContext().secretManager().findOrCreateGenericSecretProvider(
       sds_config_source, sds_name, context.serverFactoryContext(), context.initManager(), true);
+}
+
+// Envoy's default client curves plus P-384, needed for TLS 1.2 servers with an ECDSA P-384
+// certificate. The selection mirrors ClientContextConfigImpl.
+std::string upstreamEcdhCurves() {
+  using Extensions::TransportSockets::Tls::ClientContextConfigImpl;
+  const bool fips = FIPS_mode();
+  const std::string& defaults =
+      Runtime::runtimeFeatureEnabled("envoy.reloadable_features.pqc_default_ecdh_curves")
+          ? (fips ? ClientContextConfigImpl::DEFAULT_CURVES_FIPS
+                  : ClientContextConfigImpl::DEFAULT_CURVES)
+          : (fips ? ClientContextConfigImpl::DEFAULT_CURVES_FIPS_NO_PQC
+                  : ClientContextConfigImpl::DEFAULT_CURVES_NO_PQC);
+  return absl::StrContains(defaults, "P-384") ? defaults : absl::StrCat(defaults, ":P-384");
 }
 
 } // namespace
@@ -209,6 +229,11 @@ UpstreamTLSContext::UpstreamTLSContext(
   envoy::extensions::transport_sockets::tls::v3::UpstreamTlsContext context_config;
   auto tls_context = context_config.mutable_common_tls_context();
   setCommonConfig(config, config_source, tls_context);
+
+  const std::string curves = upstreamEcdhCurves();
+  for (absl::string_view curve : absl::StrSplit(curves, ':')) {
+    tls_context->mutable_tls_params()->add_ecdh_curves(curve);
+  }
 
   if (config.server_names_size() > 0) {
     if (config.server_names_size() > 1) {

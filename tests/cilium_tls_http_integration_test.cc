@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "envoy/common/exception.h"
+#include "envoy/extensions/transport_sockets/tls/v3/common.pb.h"
 #include "envoy/extensions/transport_sockets/tls/v3/tls.pb.h"
 #include "envoy/http/codec.h" // IWYU pragma: keep
 #include "envoy/network/address.h"
@@ -24,6 +25,7 @@
 #include "test/test_common/utility.h"
 
 #include "tests/cilium_http_integration.h"
+#include "absl/strings/escaping.h"
 #include "tests/cilium_tls_integration.h"
 
 namespace Envoy {
@@ -182,6 +184,29 @@ resources:
       inline_string: "-----BEGIN CERTIFICATE-----\nMIID7zCCAtegAwIBAgIUJztoEG8UKqneO2edPl1Yiq2IjNkwDQYJKoZIhvcNAQEL\nBQAwfzELMAkGA1UEBhMCVVMxEzARBgNVBAgMCkNhbGlmb3JuaWExFjAUBgNVBAcM\nDVNhbiBGcmFuY2lzY28xDTALBgNVBAoMBEx5ZnQxGTAXBgNVBAsMEEx5ZnQgRW5n\naW5lZXJpbmcxGTAXBgNVBAMMEFRlc3QgVXBzdHJlYW0gQ0EwHhcNMjYwNDA4MTc0\nMTE2WhcNMjgwNDA3MTc0MTE2WjB/MQswCQYDVQQGEwJVUzETMBEGA1UECAwKQ2Fs\naWZvcm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzENMAsGA1UECgwETHlmdDEZ\nMBcGA1UECwwQTHlmdCBFbmdpbmVlcmluZzEZMBcGA1UEAwwQVGVzdCBVcHN0cmVh\nbSBDQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAKjZZotuzFxABURb\nOSG22zv1GbghopySYNnD/JujZpP3GbHSx/urxT25AMRJYQu60m5cO7z9cL012mvx\nLGAbSbrC1adMxCtVr/f18JHpSrzexWJNSwAFy0ZozTVmgI2jBCDhgj0e5lVqVY8Y\nk1G3uehZqWgg5I/A+037jash82CRaJfDfzSwaZPaXsFMgUbP70cd2QKIofc2lFBv\nk72YqvsfsyljucpxRtCKycyNiZCFxt5GicrRMg23EOUfeEjVpWTo0T+YVYGrIhnu\n2ry5bOC9mC8zb/t/ofSkB4EpmV38liGVuN6RG2gL5gl4TIG6oAJiWcq1mbFIWlUP\ndIXFbaMCAwEAAaNjMGEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYw\nHQYDVR0OBBYEFHJ9lGcvI3/c/MUKnEy2bFKvXgqpMB8GA1UdIwQYMBaAFHJ9lGcv\nI3/c/MUKnEy2bFKvXgqpMA0GCSqGSIb3DQEBCwUAA4IBAQAWnA0xp1ZQS6clgBrN\ndc9oc9qphYnNZssCNniAp9fQu+CF1FD9f3AqF9LzepVzh4X3E6Tpaxpf5xNVHg6S\ngaAIWvvZfOilZUh2bT4+wUs9sARXOaO06YddMi5Mwjt3t+GeBQIfxFl33J4h3VT8\nIrIlHHPdhiyWrOcGl3YYLlAvY28erq+KgqlMVbpmx/qkk3GPMZ9EswDxH92TU352\nGtkc7QibmaK42LY+XrcoPgIMXlrELZ6lr/VPSexYgChUMJ2KoQ4NK1rgQK8+KqlX\nDvkbWB0/CZa/wqno48cswMO0/rIhJOHXPpRmrCJC/ka+ywtMhRf1YYiROXs6iDPQ\nOH5l\n-----END CERTIFICATE-----\n"
 )EOF";
 
+// Self-signed ECDSA P-384 certificate for "localhost".
+const std::string P384_CERT = R"EOF(-----BEGIN CERTIFICATE-----
+MIIBsTCCATegAwIBAgIUKdo0IIXxIOsZlMOWVbmkxsCNZYowCgYIKoZIzj0EAwMw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIyMjExMTkxNFoYDzIxMjYxMTI4
+MTExOTE0WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwdjAQBgcqhkjOPQIBBgUrgQQA
+IgNiAATmB3JolQVMNKAI7RGH6gdF5m5e0LuO2oa26TvZngckIjko0JTeYSA1lO9n
+U+Hx5ScQX7I9AF5i6xhqzlgurAwcRLrYdAS/ei5odGoWp742KhhuT/wuJLR5jO9U
+asgo02KjSDBGMB0GA1UdDgQWBBRtDqcXptJA67OcYPMTpaA+JIzKUDAPBgNVHRMB
+Af8EBTADAQH/MBQGA1UdEQQNMAuCCWxvY2FsaG9zdDAKBggqhkjOPQQDAwNoADBl
+AjBWco6AL5YSnygLXcDRGUPR2DlgnRbmPPaq1JRhmnfnXGtSrww+5IHzi22RRtcP
+558CMQCrqg0Gpu7VNYcylq8uE2/hvrxzLXd3N2cdVIfu1sKJyLZrMpnitYX4+i2O
+VqeackU=
+-----END CERTIFICATE-----
+)EOF";
+
+const std::string P384_KEY = R"EOF(-----BEGIN PRIVATE KEY-----
+MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDDKNL8HbSvFgKR19V95
+HgpJBvUASX/sLot/hUzzZKBsjV6lS4cB3XCKPusDlpX9pMahZANiAATmB3JolQVM
+NKAI7RGH6gdF5m5e0LuO2oa26TvZngckIjko0JTeYSA1lO9nU+Hx5ScQX7I9AF5i
+6xhqzlgurAwcRLrYdAS/ei5odGoWp742KhhuT/wuJLR5jO9Uasgo02I=
+-----END PRIVATE KEY-----
+)EOF";
+
 const std::string BASIC_TLS_POLICY_fmt = R"EOF(version_info: "0"
 resources:
 - "@type": type.googleapis.com/cilium.NetworkPolicy
@@ -270,10 +295,18 @@ public:
     envoy::extensions::transport_sockets::tls::v3::DownstreamTlsContext tls_context;
     auto* common_tls_context = tls_context.mutable_common_tls_context();
     auto* tls_cert = common_tls_context->add_tls_certificates();
-    tls_cert->mutable_certificate_chain()->set_filename(TestEnvironment::runfilesPath(
-        fmt::format("test/config/integration/certs/{}cert.pem", upstream_cert_name_)));
-    tls_cert->mutable_private_key()->set_filename(TestEnvironment::runfilesPath(
-        fmt::format("test/config/integration/certs/{}key.pem", upstream_cert_name_)));
+    if (upstream_p384_cert_) {
+      tls_cert->mutable_certificate_chain()->set_inline_string(P384_CERT);
+      tls_cert->mutable_private_key()->set_inline_string(P384_KEY);
+      // Only TLS 1.2 ties the certificate's curve to the client's ecdh_curves.
+      common_tls_context->mutable_tls_params()->set_tls_maximum_protocol_version(
+          envoy::extensions::transport_sockets::tls::v3::TlsParameters::TLSv1_2);
+    } else {
+      tls_cert->mutable_certificate_chain()->set_filename(TestEnvironment::runfilesPath(
+          fmt::format("test/config/integration/certs/{}cert.pem", upstream_cert_name_)));
+      tls_cert->mutable_private_key()->set_filename(TestEnvironment::runfilesPath(
+          fmt::format("test/config/integration/certs/{}key.pem", upstream_cert_name_)));
+    }
     ENVOY_LOG_MISC(debug, "Fake Upstream Downstream TLS context: {}", tls_context.DebugString());
 
     auto server_config_or_error =
@@ -297,8 +330,20 @@ public:
   std::vector<std::pair<std::string, std::string>> testSecrets() override {
     return std::vector<std::pair<std::string, std::string>>{
         {"tls-certs", TLS_CERTS_CONFIG},
-        {"ca-certs", CA_CERTS_CONFIG},
+        {"ca-certs", upstream_p384_cert_ ? p384CaCertsConfig() : CA_CERTS_CONFIG},
     };
+  }
+
+  static std::string p384CaCertsConfig() {
+    return fmt::format(R"EOF(version_info: "0"
+resources:
+- "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+  name: ca-certs
+  validation_context:
+    trusted_ca:
+      inline_string: "{}"
+)EOF",
+                       absl::CEscape(P384_CERT));
   }
 
   void denied(Http::TestRequestHeaderMapImpl&& headers) {
@@ -351,6 +396,7 @@ public:
   // Upstream
   bool upstream_tls_{true};
   std::string upstream_cert_name_{"upstreamlocalhost"};
+  bool upstream_p384_cert_{false};
 
   // Downstream
   Network::UpstreamTransportSocketFactoryPtr context_;
@@ -372,6 +418,11 @@ TEST_P(CiliumTLSHttpIntegrationTest, DeniedPathPrefix) {
 }
 
 TEST_P(CiliumTLSHttpIntegrationTest, AllowedPathPrefix) {
+  accepted({{":method", "GET"}, {":path", "/allowed"}, {":authority", "localhost"}});
+}
+
+TEST_P(CiliumTLSHttpIntegrationTest, AllowedPathPrefixUpstreamP384Cert) {
+  upstream_p384_cert_ = true;
   accepted({{":method", "GET"}, {":path", "/allowed"}, {":authority", "localhost"}});
 }
 
