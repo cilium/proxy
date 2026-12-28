@@ -114,7 +114,6 @@ uint64_t getCapabilities(cap_flag_t kind) {
   return 0;
 }
 
-// dumpCaps returns the capabilities of the given kind in string form.
 size_t dumpCapabilities(cap_flag_t kind, char* buf, size_t buf_size) {
   size_t remaining = buf_size;
   uint64_t caps = getCapabilities(kind);

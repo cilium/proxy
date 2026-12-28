@@ -266,11 +266,8 @@ Config::Config(const ::cilium::BpfMetadata& config,
   std::string bpf_root = config.bpf_root();
   if (!bpf_root.empty()) {
     ct_maps_ = context.serverFactoryContext().singletonManager().getTyped<Cilium::CtMap>(
-        SINGLETON_MANAGER_REGISTERED_NAME(cilium_bpf_conntrack), [&bpf_root] {
-          // Even if opening the global maps fail, local maps may still succeed
-          // later.
-          return std::make_shared<Cilium::CtMap>(bpf_root);
-        });
+        SINGLETON_MANAGER_REGISTERED_NAME(cilium_bpf_conntrack),
+        [&bpf_root] { return std::make_shared<Cilium::CtMap>(bpf_root); });
 
     if (bpf_root != ct_maps_->bpfRoot()) {
       // bpf root may not change during runtime
@@ -530,8 +527,6 @@ Config::extractSocketMetadata(Network::ConnectionSocket& socket) {
     src_address = nullptr;
   }
 
-  // Pass the metadata to an Envoy socket option we can retrieve later in other
-  // Cilium filters.
   uint32_t mark = 0;
 
   if (is_l7lb_ && use_original_source_address_ /* E/W L7LB */) {
@@ -564,8 +559,8 @@ Network::FilterStatus Instance::onAccept(Network::ListenerFilterCallbacks& cb) {
   Network::Socket::OptionsSharedPtr socket_options =
       std::make_shared<std::vector<Network::Socket::OptionConstSharedPtr>>();
 
-  // Cilium socket option is not set if this fails, which causes 500 response from our l7policy
-  // filter. Our integration tests depend on this.
+  // Cilium policy filter state is not set if this fails, which causes 500 response from our
+  // l7policy filter. Our integration tests depend on this.
   auto socket_metadata = config_->extractSocketMetadata(socket);
   if (socket_metadata) {
 

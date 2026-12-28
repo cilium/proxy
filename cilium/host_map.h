@@ -136,7 +136,7 @@ public:
     }
 
     // Find the longest prefix match of the addr, return the matching policy id,
-    // or ID::WORLD if there is no match.
+    // or ID::UNKNOWN if there is no match.
     uint64_t resolve(uint32_t addr4) const {
       for (const auto& pair : ipv4_to_policy_) {
         auto it = pair.second.find(masked(addr4, pair.first));

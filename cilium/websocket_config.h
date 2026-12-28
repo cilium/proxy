@@ -52,7 +52,7 @@ struct FilterStats {
 };
 
 /**
- * Per listener configuration for Cilium HTTP filter. This
+ * Per listener configuration for Cilium WebSocket filter. This
  * is accessed by multiple working thread instances of the filter.
  */
 class Config : public Logger::Loggable<Logger::Id::config> {
