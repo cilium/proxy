@@ -61,10 +61,9 @@ downloads the compiler toolchain itself, so a local host build only needs
 the tools installed by the `builder-base` stage of the
 [Dockerfile](https://github.com/cilium/proxy/blob/main/Dockerfile).
 
-Container builds require Docker Buildkit and optionally Buildx for
-multi-arch builds. Builds are currently only supported for amd64 and
-arm64 targets. For arm64 both native and cross compile on amd64 are
-supported.  Container builds produce container images by
+Container builds require Docker Buildx. Builds are currently only
+supported for amd64 and arm64 targets. For arm64 both native and cross
+compile on amd64 are supported.  Container builds produce container images by
 default. These images can not be run by themselves as they do not
 contain the required runtime dependencies. To run the Cilium proxy the
 binary `/usr/bin/cilium-envoy` needs to be copied from the image to a
@@ -120,14 +119,10 @@ architectures on a single machine. You most likely need to limit the
 number of jobs allowed for each builder, see the note above for
 details.
 
-Docker builds are done using Docker Buildx by default when `ARCH` is
-explicitly passed to `make`. You can also force Docker Buildx to be
-used when building for the host platform only (by not defining `ARCH`)
-by defining `DOCKER_BUILDX=1`. A new buildx builder instance will be
-created for amd64 and arm64 cross builds if the current builder is set
-to `default`.
+A new buildx builder instance will be created for amd64 and arm64 cross
+builds if the current builder is set to `default`.
 
-> Buildx builds will push the build result to
+> Multi-arch builds will push the build result to
 > `quay.io/cilium/cilium-envoy:<GIT_SHA>` by default. You can change
 > the first two parts of this by defining
 > `DOCKER_DEV_ACCOUNT=docker.io/me` for your own docker hub account.
@@ -171,13 +166,12 @@ from scratch, but be warned that this can take a long time.
 
 ### Docker caching
 
-By default the build also tries to pull Docker build caches from
-`docker.io/cilium/cilium-dev:cilium-envoy-cache`. You can override
-this with our own build cache, which you can also update with the
-`CACHE_PUSH=1` definition:
+No Docker build cache is pulled by default. You can define your own
+build cache with `CACHE_REF`, and update it by passing its Docker
+Buildx `--cache-to` destination in `CACHE_PUSH`:
 
 ```
-ARCH=multi CACHE_REF=docker.io/me/cilium-proxy:cache CACHE_PUSH=1 make docker-image-envoy
+ARCH=multi CACHE_REF=docker.io/me/cilium-proxy:cache CACHE_PUSH=type=registry,ref=docker.io/me/cilium-proxy:cache make docker-image-envoy
 ```
 
 `NO_CACHE=1` can be used to disable docker cache pulling.
@@ -267,9 +261,9 @@ the generated API files, run:
 make api
 ```
 
-`rm` is needed to clean up API files that are no longer generated for
-Envoy. **Do not** remove files at `go/cilium/` as some of them are not
-automatically generated!
+Generated files that are no longer needed have to be removed by
+hand. **Do not** remove all files at `go/cilium/` as some of them are
+not automatically generated!
 
 Commit the results and update
 [Cilium](https://github.com/cilium/cilium) to vendor this new commit.
