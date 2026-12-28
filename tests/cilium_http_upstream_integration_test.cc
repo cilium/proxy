@@ -713,6 +713,20 @@ TEST_P(CiliumIntegrationEgressTest, L3DeniedPath) {
   denied({{":method", "GET"}, {":path", "/only-2-allowed"}, {":authority", "host"}});
 }
 
+TEST_P(CiliumIntegrationEgressTest, AllowedAfterDeniedOnNewUpstreamConnection) {
+  denied({{":method", "GET"}, {":path", "/prefix"}, {":authority", "host"}});
+
+  ASSERT_TRUE(fake_upstreams_[0]->waitForHttpConnection(*dispatcher_, fake_upstream_connection_));
+  ASSERT_TRUE(fake_upstream_connection_->waitForDisconnect());
+  fake_upstream_connection_.reset();
+  test_server_->waitForCounter("cluster.cluster1.upstream_cx_destroy", testing::Eq(1));
+  EXPECT_EQ(1, test_server_->counter("cluster.cluster1.upstream_cx_total")->value());
+  EXPECT_EQ(0, test_server_->gauge("cluster.cluster1.upstream_cx_active")->value());
+
+  accepted({{":method", "GET"}, {":path", "/allowed"}, {":authority", "host"}});
+  EXPECT_EQ(2, test_server_->counter("cluster.cluster1.upstream_cx_total")->value());
+}
+
 const std::string L34_POLICY_fmt = R"EOF(version_info: "0"
 resources:
 - "@type": type.googleapis.com/cilium.NetworkPolicy
