@@ -134,7 +134,6 @@ private:
   const uint64_t stream_generation_;
 };
 using PolicyStreamStateSharedPtr = std::shared_ptr<PolicyStreamState>;
-using PolicyStreamStateConstSharedPtr = std::shared_ptr<const PolicyStreamState>;
 
 class PolicyInstanceImpl;
 
@@ -298,7 +297,6 @@ void validateResourceName(const std::string& resource_name, absl::string_view su
 
 class NetworkPolicyMapImpl : public ManagedGrpcSubscription {
 public:
-  friend class PortNetworkPolicyRule;
   NetworkPolicyMapImpl(Server::Configuration::FactoryContext& context,
                        const envoy::config::core::v3::ConfigSource& config_source, bool subscribe,
                        bool policy_secret_cache_enabled);
@@ -939,7 +937,6 @@ public:
   std::shared_ptr<std::vector<HttpNetworkPolicyRule>>
       http_rules_; // Allowed if empty, but remote is checked first.
 };
-using PortNetworkPolicyRuleSharedPtr = std::shared_ptr<PortNetworkPolicyRule>;
 using PortNetworkPolicyRuleConstSharedPtr = std::shared_ptr<const PortNetworkPolicyRule>;
 
 class PortNetworkPolicyRules : public Logger::Loggable<Logger::Id::config> {
@@ -951,12 +948,6 @@ public:
       IS_ENVOY_BUG("PortNetworkPolicyRules: Destructor executing in a worker thread, while "
                    "only main thread should destruct xDS resources");
     }
-  }
-
-  void clear() {
-    rules_.clear();
-    can_short_circuit_ = true;
-    has_pass_rules_ = false;
   }
 
   // Move assignment operator
@@ -1595,7 +1586,6 @@ public:
   }
 
   PolicySnapshot rules_;
-  bool has_http_rules_ = false;
 };
 
 // Construction is single-threaded, but all other use is from multiple worker threads using const
@@ -2248,10 +2238,8 @@ public:
 
 private:
   PolicySnapshot empty_map_;
-  static const std::string empty_string;
   static const IpAddressPair empty_ips;
 };
-const std::string AllowAllEgressPolicyInstanceImpl::empty_string = "";
 const IpAddressPair AllowAllEgressPolicyInstanceImpl::empty_ips{};
 
 PolicyInstance& NetworkPolicyMap::getAllowAllEgressPolicy() {
@@ -2287,10 +2275,8 @@ public:
 
 private:
   PolicySnapshot empty_map_;
-  static const std::string empty_string;
   static const IpAddressPair empty_ips;
 };
-const std::string DenyAllPolicyInstanceImpl::empty_string = "";
 const IpAddressPair DenyAllPolicyInstanceImpl::empty_ips{};
 
 PolicyInstance& NetworkPolicyMap::getDenyAllPolicy() {

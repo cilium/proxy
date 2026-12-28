@@ -110,8 +110,6 @@ public:
     return parser_.http_major == 1 && parser_.http_minor == 1;
   }
 
-  uint32_t size() { return parser_.nread; }
-
 protected:
   int completeLastHeader() {
     if (Http::HeaderUtility::headerNameContainsUnderscore(current_header_field_.getStringView())) {

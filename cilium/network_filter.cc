@@ -34,7 +34,7 @@ namespace Server {
 namespace Configuration {
 
 /**
- * Config registration for the bpf metadata filter. @see
+ * Config registration for the Cilium network filter. @see
  * NamedNetworkFilterConfigFactory.
  */
 class CiliumNetworkConfigFactory : public NamedNetworkFilterConfigFactory {
@@ -60,7 +60,7 @@ public:
 };
 
 /**
- * Static registration for the bpf metadata filter. @see RegisterFactory.
+ * Static registration for the Cilium network filter. @see RegisterFactory.
  */
 REGISTER_FACTORY(CiliumNetworkConfigFactory, NamedNetworkFilterConfigFactory);
 
@@ -92,8 +92,6 @@ bool Instance::enforceNetworkPolicy(const Cilium::CiliumPolicyFilterState* polic
   auto& conn = callbacks_->connection();
   ENVOY_CONN_LOG(debug, "cilium.network: enforceNetworkPolicy", conn);
 
-  // Set the destination address in the filter state, so that we can use it later when
-  // the socket option is set for local address
   ENVOY_CONN_LOG(debug, "cilium.network: destination address: {}", conn, dst_address->asString());
 
   log_entry_.initFromConnection(policy_fs->pod_ip_, policy_fs->proxy_id_, policy_fs->ingress_,

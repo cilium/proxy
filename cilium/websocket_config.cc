@@ -53,7 +53,6 @@ Config::Config(Server::Configuration::FactoryContext& context, bool client,
                const Protobuf::Duration& handshake_timeout, const Protobuf::Duration& ping_interval,
                bool ping_when_idle)
     : time_source_(context.serverFactoryContext().timeSource()),
-      dispatcher_(context.serverFactoryContext().mainThreadDispatcher()),
       stats_{ALL_WEBSOCKET_STATS(POOL_COUNTER_PREFIX(context.scope(), "websocket"))},
       random_(context.serverFactoryContext().api().randomGenerator()), client_(client),
       host_(absl::AsciiStrToLower(host)), path_(absl::AsciiStrToLower(path)), key_(key),

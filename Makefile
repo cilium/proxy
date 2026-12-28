@@ -194,17 +194,9 @@ envoy-tsan-tests:
 .PHONY: \
 	install \
 	force \
-	force-non-root \
-	force-root
+	force-non-root
 
 force :;
-
-force-root:
-ifndef PKG_BUILD
-  ifneq ($(USER),root)
-	$(error This target must be run as root!)
-  endif
-endif
 
 force-non-root:
 ifeq ($(USER),root)

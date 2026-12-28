@@ -28,10 +28,6 @@ UDSClient::UDSClient(const std::string& path, TimeSource& time_source)
   if (path.empty()) {
     throw EnvoyException(fmt::format("cilium: Invalid Unix domain socket path: {}", path));
   }
-
-  fd_ = -1;
-  errno_ = 0;
-  logging_limiter_ = std::make_unique<TokenBucketImpl>(10, time_source);
 }
 
 UDSClient::~UDSClient() {

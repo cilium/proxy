@@ -33,11 +33,7 @@ The easiest way to do this is to apply the patches on top of `envoyproxy/envoy` 
 
 ```shell
 # Run `git am` command in `envoyproxy/envoy` repository with local patch files.
-$ git am ../../cilium/proxy/patches/0001-network-Add-callback-for-upstream-authorization.patch
-$ git am ../../cilium/proxy/patches/0002-listener-add-socket-options.patch
-$ git am ../../cilium/proxy/patches/0003-original_dst_cluster-Avoid-multiple-hosts-for-the-sa.patch
-$ git am ../../cilium/proxy/patches/0005-http-header-expose-attribute.patch
-$ git am ../../cilium/proxy/patches/0006-liburing-arm-build.patch
+$ git am ../../cilium/proxy/patches/*.patch
 
 # Export all the patch file, assume that we are upgrading to v1.28.
 # Then you can copy these patch files to `cilium/proxy/patches` directory.
@@ -56,7 +52,6 @@ $ DOCKER_DEV_ACCOUNT=docker.io/sayboras ARCH=multi NO_CACHE=1 make docker-image-
 
 ### Update Envoy API
 
-Double check if we need to update any dependency in `Makefile.api` godeps target, otherwise
-just run `make api` and submit the changes.
+Run `make api` and submit the changes.
 
 The last step is to pray for CI to be green, and then merge it in :pray:.

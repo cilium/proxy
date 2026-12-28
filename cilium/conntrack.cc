@@ -108,7 +108,6 @@ CtMap::CtMap(const std::string& bpf_root)
   }
 }
 
-// map_name is "global" for the global maps, or endpoint ID for local maps
 uint32_t CtMap::lookupSrcIdentity(const Network::Address::Ip* sip, const Network::Address::Ip* dip,
                                   bool ingress) {
   ENVOY_LOG(debug, "cilium.bpf_metadata: Using conntrack map global");

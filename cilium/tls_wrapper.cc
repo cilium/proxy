@@ -29,7 +29,6 @@
 #include "cilium/api/tls_wrapper.pb.h"
 #include "cilium/filter_state_cilium_policy.h"
 #include "cilium/network_policy.h"
-#include "filter_state_cilium_policy.h"
 
 namespace Envoy {
 namespace Cilium {
@@ -107,7 +106,8 @@ private:
   void prepareSocket() {
     // Get the Cilium policy filter state from the callbacks in order to get the TLS
     // configuration.
-    // Cilium socket option is only created if the (initial) policy for the local pod exists.
+    // The filter state only exists if the bpf_metadata listener filter resolved the socket
+    // metadata.
     // If the policy requires TLS then a TLS socket is used, but if the policy does not require
     // TLS a raw socket is used instead.
     auto& conn = callbacks_->connection();

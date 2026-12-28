@@ -18,10 +18,6 @@
 namespace Envoy {
 namespace Cilium {
 
-enum {
-  BpfKeyMaxLen = 64,
-};
-
 Bpf::Bpf(uint32_t map_type, uint32_t key_size, uint32_t min_value_size, uint32_t max_value_size)
     : fd_(-1), real_value_size_(0), map_type_(map_type), key_size_(key_size),
       min_value_size_(min_value_size),

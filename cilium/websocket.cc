@@ -40,20 +40,7 @@ namespace {
 constexpr std::chrono::milliseconds WebSocketTransportCloseTimeout{1000};
 
 Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
-    origin_handle(Http::CustomHeaders::get().Origin);
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
     original_dst_host_handle(Http::Headers::get().EnvoyOriginalDstHost);
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
-    sec_websocket_key_handle(Http::LowerCaseString{"sec-websocket-key"});
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
-    sec_websocket_version_handle(Http::LowerCaseString{"sec-websocket-version"});
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
-    sec_websocket_protocol_handle(Http::LowerCaseString{"sec-websocket-protocol"});
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::RequestHeaders>
-    sec_websocket_extensions_handle(Http::LowerCaseString{"sec-websocket-extensions"});
-
-Http::RegisterCustomInlineHeader<Http::CustomInlineHeaderRegistry::Type::ResponseHeaders>
-    sec_websocket_accept_handle(Http::LowerCaseString{"sec-websocket-accept"});
 
 } // namespace
 

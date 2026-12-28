@@ -84,7 +84,7 @@ struct Response {
   int errno_ = 0;
 };
 
-// Dump requests consists only of the message header, but with the TYPE_DUMP_REQUEST.
+// DumpRequest consists only of the message header.
 // Response contains the effective capabilitites in a string form.
 struct DumpRequest {
   DumpRequest() : hdr_(TypeDumpRequest) {}
@@ -94,7 +94,7 @@ struct DumpRequest {
 
 // BpfOpenRequest has a variable length path after the message header.
 // Path need not be 0-terminated.
-// Response must be a SyscallResponse. The file descriptor is returned in the message control
+// Reply is a Response message. The file descriptor is returned in the message control
 // channel (see man 2 recvmsg).
 struct BpfOpenRequest {
   BpfOpenRequest() : hdr_(TypeBpfOpenRequest) {}
@@ -115,7 +115,7 @@ struct BpfLookupRequest {
 };
 
 // SetSockOptRequest only supports setting 4-byte options.
-// Response is SyscallResponse.
+// Reply is a Response message.
 struct SetSockOptRequest {
   SetSockOptRequest(int level, int optname, const void* optval, socklen_t optlen)
       : hdr_(TypeSetSockOpt32Request), level_(level), optname_(optname) {

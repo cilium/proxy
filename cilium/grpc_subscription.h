@@ -59,7 +59,6 @@ protected:
 
   Stats::Scope& scope() { return *scope_; }
 
-  bool connected() const { return connected_; }
   uint64_t streamGeneration() const { return stream_generation_; }
 
   void onStreamEvent(uint64_t subscription_id, Envoy::Config::GrpcMuxStreamEvent event);
@@ -89,7 +88,6 @@ private:
 
   SubscriptionFactoryForTest factory_for_test_;
 };
-using ManagedGrpcSubscriptionSharedPtr = std::shared_ptr<ManagedGrpcSubscription>;
 
 } // namespace Cilium
 } // namespace Envoy

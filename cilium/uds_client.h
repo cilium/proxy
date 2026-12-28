@@ -23,7 +23,6 @@ public:
 
   void log(const std::string& msg);
 
-  const std::string& asString() const { return addr_->asString(); }
   absl::string_view asStringView() const { return addr_->asStringView(); }
 
 private:

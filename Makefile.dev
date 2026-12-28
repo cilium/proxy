@@ -12,10 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-CHECK_FORMAT ?= ./bazel-bin/check_format.py
-
 BAZEL_CACHE ?= ~/.cache/bazel
-BAZEL_ARCHIVE ?= ~/bazel-cache.tar.bz2
 
 # @envoy_api//:v3_protos must be built before invoking Makefile.api
 API_DEPS = @envoy_api//:v3_protos
@@ -31,9 +28,6 @@ api-clean:
 	find go -empty -type d -delete
 	mkdir -p go/contrib/envoy
 	mkdir go/envoy
-
-$(CHECK_FORMAT): force-non-root SOURCE_VERSION install-bazelisk
-	$(BAZEL) $(BAZEL_OPTS) build $(BAZEL_BUILD_OPTS) //:check_format.py
 
 veryclean: force-non-root clean
 	-sudo $(BAZEL) $(BAZEL_OPTS) clean
