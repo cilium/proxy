@@ -32,6 +32,22 @@ ProtocolServer::~ProtocolServer() {
   }
 }
 
+namespace {
+
+bool isPerCpuMap(uint32_t type) {
+  switch (type) {
+  case BPF_MAP_TYPE_PERCPU_HASH:
+  case BPF_MAP_TYPE_PERCPU_ARRAY:
+  case BPF_MAP_TYPE_LRU_PERCPU_HASH:
+  case BPF_MAP_TYPE_PERCPU_CGROUP_STORAGE:
+    return true;
+  default:
+    return false;
+  }
+}
+
+} // namespace
+
 ProtocolServer::ProtocolServer(int pid, int pipe) : Protocol(pipe), pid_(pid) {}
 
 void ProtocolServer::serve() {
@@ -88,17 +104,30 @@ void ProtocolServer::serve() {
         errno = EINVAL;
         break;
       }
-      value_len = msg.bpf_lookup_req.value_size_;
-      // Make sure the value fits into available space
-      if (buf_size < value_len) {
-        rc = -1;
-        errno = EINVAL;
-      } else {
+      {
+        // The kernel reads and writes the map's own key and value sizes, not the client's.
+        struct bpf_map_info info = {};
         union bpf_attr attr = {};
-        attr.map_fd = uint32_t(fd_in);
-        attr.key = uintptr_t(msg.bpf_lookup_req.key_);
-        attr.value = uintptr_t(buf);
-        rc = ::syscall(__NR_bpf, BPF_MAP_LOOKUP_ELEM, &attr, sizeof(attr));
+        attr.info.bpf_fd = uint32_t(fd_in);
+        attr.info.info_len = sizeof(info);
+        attr.info.info = uintptr_t(&info);
+        rc = ::syscall(__NR_bpf, BPF_OBJ_GET_INFO_BY_FD, &attr, sizeof(attr));
+        if (rc == 0) {
+          size_t key_len = msg_len - sizeof(msg.bpf_lookup_req);
+          value_len = info.value_size;
+          // Per-CPU maps return a value for each possible CPU.
+          if (isPerCpuMap(info.type) || key_len < info.key_size ||
+              value_len != msg.bpf_lookup_req.value_size_ || buf_size < value_len) {
+            rc = -1;
+            errno = EINVAL;
+          } else {
+            attr = {};
+            attr.map_fd = uint32_t(fd_in);
+            attr.key = uintptr_t(msg.bpf_lookup_req.key_);
+            attr.value = uintptr_t(buf);
+            rc = ::syscall(__NR_bpf, BPF_MAP_LOOKUP_ELEM, &attr, sizeof(attr));
+          }
+        }
       }
       if (rc != 0) {
         value_len = 0;

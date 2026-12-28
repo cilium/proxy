@@ -413,3 +413,14 @@ envoy_cc_test(
         "@envoy_api//envoy/config/core/v3:pkg_cc_proto",
     ],
 )
+
+envoy_cc_test(
+    name = "privileged_service_server_test",
+    srcs = ["privileged_service_server_test.cc"],
+    linkopts = ["-Wl,--wrap=syscall"],
+    deps = [
+        "//starter:privileged_service_protocol",
+        "//starter:privileged_service_server_lib",
+        "@envoy//source/common/common:logger_lib",
+    ],
+)
