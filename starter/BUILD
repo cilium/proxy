@@ -20,6 +20,7 @@ cc_library(
     name = "privileged_service_server_lib",
     srcs = ["privileged_service_server.cc"],
     hdrs = ["privileged_service_server.h"],
+    visibility = ["//visibility:public"],
     deps = [
         "privileged_service_protocol",
     ],
