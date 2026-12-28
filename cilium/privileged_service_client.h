@@ -28,7 +28,6 @@ namespace Envoy {
 namespace Cilium {
 
 class Bpf;
-class SocketMarkOption;
 
 namespace PrivilegedService {
 
@@ -39,9 +38,7 @@ class ProtocolClient : public Protocol, Logger::Loggable<Logger::Id::filter> {
 public:
   ProtocolClient();
 
-  // allow access to the classes that need it
   friend class Envoy::Cilium::Bpf;
-  friend class Envoy::Cilium::SocketMarkOption;
 
   // Set a socket option
   Envoy::Api::SysCallIntResult setsockopt(int sockfd, int level, int optname, const void* optval,

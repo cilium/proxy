@@ -5,9 +5,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 
-#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -37,16 +35,6 @@
 #include "cilium/api/nphds.pb.validate.h" // IWYU pragma: keep
 #include "cilium/grpc_subscription.h"
 #include "cilium/policy_id.h"
-
-// std::hash specialization for Abseil uint128, needed for unordered_map key.
-namespace std {
-template <> struct hash<absl::uint128> {
-  size_t operator()(const absl::uint128& x) const {
-    return hash<uint64_t>{}(absl::Uint128Low64(x)) ^
-           (hash<uint64_t>{}(absl::Uint128High64(x)) << 1);
-  }
-};
-} // namespace std
 
 namespace Envoy {
 namespace Cilium {
@@ -189,7 +177,6 @@ public:
     std::vector<std::pair<unsigned int, absl::flat_hash_map<absl::uint128, uint64_t>>>
         ipv6_to_policy_;
   };
-  using ThreadLocalHostMapSharedPtr = std::shared_ptr<ThreadLocalHostMap>;
 
   const ThreadLocalHostMap* getHostMap() const {
     return tls_->get().get() ? &tls_->getTyped<ThreadLocalHostMap>() : nullptr;

@@ -9,7 +9,6 @@
 #include "envoy/buffer/buffer.h"
 #include "envoy/common/random_generator.h"
 #include "envoy/common/time.h"
-#include "envoy/event/dispatcher.h"
 #include "envoy/http/request_id_extension.h"
 #include "envoy/server/factory_context.h"
 #include "envoy/stats/stats_macros.h" // IWYU pragma: keep
@@ -71,7 +70,6 @@ public:
   void log(Cilium::AccessLog::Entry&, ::cilium::EntryType);
 
   TimeSource& time_source_;
-  Event::Dispatcher& dispatcher_;
   FilterStats stats_;
   Random::RandomGenerator& random_;
   Http::RequestIDExtensionSharedPtr request_id_extension_;

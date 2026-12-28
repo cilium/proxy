@@ -211,7 +211,6 @@ private:
   Server::Configuration::ServerFactoryContext& context_;
   std::shared_ptr<NetworkPolicyMapImpl> impl_;
 };
-using NetworkPolicyMapSharedPtr = std::shared_ptr<const NetworkPolicyMap>;
 
 // SniPattern implements a matcher for allowed SNI patterns.
 // See comment for `getValidPatternRE()` method to understand structure of a valid pattern.
