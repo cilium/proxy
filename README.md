@@ -17,12 +17,14 @@ Note: The below table is updated by script `tools/update_version_matrix.sh`
 | Cilium Version | Envoy version |
 |----------------|---------------|
 | (main)         | v1.40.x       |
+| v1.20.6        | v1.39.6       |
 | v1.20.5        | v1.39.6       |
 | v1.20.4        | v1.39.5       |
 | v1.20.3        | v1.38.6       |
 | v1.20.2        | v1.37.6       |
 | v1.20.1        | v1.37.5       |
 | v1.20.0        | v1.37.5       |
+| v1.19.12       | v1.39.6       |
 | v1.19.11       | v1.38.9       |
 | v1.19.10       | v1.38.8       |
 | v1.19.9        | v1.38.6       |
@@ -35,6 +37,7 @@ Note: The below table is updated by script `tools/update_version_matrix.sh`
 | v1.19.2        | v1.35.9       |
 | v1.19.1        | v1.35.9       |
 | v1.19.0        | v1.35.9       |
+| v1.18.18       | v1.39.6       |
 | v1.18.17       | v1.38.9       |
 | v1.18.16       | v1.38.8       |
 | v1.18.15       | v1.38.6       |
