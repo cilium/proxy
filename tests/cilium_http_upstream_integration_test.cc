@@ -323,15 +323,7 @@ public:
       : CiliumHttpIntegrationTest(fmt::format(
             fmt::runtime(TestEnvironment::substitute(cilium_upstream_config_fmt, GetParam())),
             "false")) {
-    host_map_config = R"EOF(version_info: "0"
-resources:
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 173
-  host_addresses: [ "192.168.0.1", "f00d::1" ]
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 1
-  host_addresses: [ "127.0.0.0/8", "::/104" ]
-)EOF";
+    host_map_config = EGRESS_HOST_MAP_CONFIG;
   }
   CiliumIntegrationTest(const std::string& config) : CiliumHttpIntegrationTest(config) {}
 
@@ -662,15 +654,7 @@ public:
       : CiliumIntegrationTest(fmt::format(
             fmt::runtime(TestEnvironment::substitute(cilium_upstream_config_fmt, GetParam())),
             "false")) {
-    host_map_config = R"EOF(version_info: "0"
-resources:
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 173
-  host_addresses: [ "192.168.0.1", "f00d::1" ]
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 1
-  host_addresses: [ "127.0.0.0/8", "::/104" ]
-)EOF";
+    host_map_config = EGRESS_HOST_MAP_CONFIG;
   }
 };
 
