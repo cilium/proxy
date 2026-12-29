@@ -15,6 +15,7 @@
 
 #include "absl/strings/string_view.h"
 #include "cilium/accesslog.h"
+#include "cilium/api/bpf_metadata.pb.h"
 #include "cilium/network_policy.h"
 
 namespace Envoy {
@@ -41,16 +42,17 @@ public:
                           bool l7lb, uint16_t port, std::string&& pod_ip,
                           std::string&& ingress_policy_name,
                           const PolicyResolverSharedPtr& policy_resolver, uint16_t proxy_id,
-                          absl::string_view sni)
+                          absl::string_view sni, ::cilium::HttpTransparency http_transparency)
       : ingress_source_identity_(ingress_source_identity), source_identity_(source_identity),
         ingress_(ingress), is_l7lb_(l7lb), port_(port), pod_ip_(std::move(pod_ip)),
         ingress_policy_name_(std::move(ingress_policy_name)), proxy_id_(proxy_id), sni_(sni),
-        policy_resolver_(policy_resolver) {
-    ENVOY_LOG(
-        debug,
-        "Cilium CiliumPolicyFilterState(): source_identity: {}, "
-        "ingress: {}, port: {}, pod_ip: {}, ingress_policy_name: {}, proxy_id: {}, sni: \"{}\"",
-        source_identity_, ingress_, port_, pod_ip_, ingress_policy_name_, proxy_id_, sni_);
+        http_transparency_(http_transparency), policy_resolver_(policy_resolver) {
+    ENVOY_LOG(debug,
+              "Cilium CiliumPolicyFilterState(): source_identity: {}, "
+              "ingress: {}, port: {}, pod_ip: {}, ingress_policy_name: {}, proxy_id: {}, sni: "
+              "\"{}\", http_transparency: {}",
+              source_identity_, ingress_, port_, pod_ip_, ingress_policy_name_, proxy_id_, sni_,
+              ::cilium::HttpTransparency_Name(http_transparency_));
   }
 
   uint32_t resolvePolicyId(const Network::Address::Ip* ip) const {
@@ -91,6 +93,7 @@ public:
   std::string ingress_policy_name_;
   uint16_t proxy_id_;
   std::string sni_;
+  ::cilium::HttpTransparency http_transparency_;
 
 private:
   const PolicyResolverSharedPtr policy_resolver_;

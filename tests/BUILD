@@ -203,6 +203,31 @@ envoy_cc_test(
     ],
 )
 
+envoy_cc_test_library(
+    name = "http_transparency_util_lib",
+    hdrs = ["http_transparency_util.h"],
+    deps = [
+        ":bpf_metadata_cc_proto",
+        "//cilium:http_transparency_lib",
+        "@envoy//source/common/protobuf:utility_lib",
+        "@envoy//test/test_common:utility_lib",
+        "@envoy_api//envoy/config/bootstrap/v3:pkg_cc_proto",
+    ],
+)
+
+envoy_cc_test(
+    name = "http_transparency_test",
+    srcs = ["http_transparency_test.cc"],
+    deps = [
+        "//cilium:filter_state_lib",
+        "//cilium:http_transparency_lib",
+        "//cilium/api:bpf_metadata_cc_proto",
+        "@envoy//test/mocks:common_lib",
+        "@envoy//test/mocks/stream_info:stream_info_mocks",
+        "@envoy//test/test_common:utility_lib",
+    ],
+)
+
 envoy_cc_test(
     name = "l7policy_test",
     srcs = ["l7policy_test.cc"],
@@ -211,6 +236,7 @@ envoy_cc_test(
         "@envoy//source/common/network:address_lib",
         "@envoy//source/common/stats:isolated_store_lib",
         "@envoy//source/common/stream_info:stream_info_lib",
+        "@envoy//test/mocks:common_lib",
         "@envoy//test/mocks/http:http_mocks",
         "@envoy//test/mocks/network:connection_mocks",
         "@envoy//test/mocks/stream_info:stream_info_mocks",
@@ -280,6 +306,7 @@ envoy_cc_test(
     deps = [
         ":bpf_metadata_lib",
         ":cilium_http_integration_lib",
+        ":http_transparency_util_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
         "@envoy//source/extensions/clusters/logical_dns:logical_dns_cluster_lib",
@@ -287,6 +314,7 @@ envoy_cc_test(
         "@envoy//source/extensions/clusters/static:static_cluster_lib",
         "@envoy//source/extensions/clusters/strict_dns:strict_dns_cluster_lib",
         "@envoy//test/integration/clusters:custom_static_cluster",
+        "@envoy_api//envoy/extensions/filters/network/http_connection_manager/v3:pkg_cc_proto",
     ],
 )
 
@@ -296,6 +324,7 @@ envoy_cc_test(
     deps = [
         ":bpf_metadata_lib",
         ":cilium_http_integration_lib",
+        ":http_transparency_util_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
         "@envoy//source/extensions/clusters/logical_dns:logical_dns_cluster_lib",
@@ -343,9 +372,11 @@ envoy_cc_test(
     name = "cilium_websocket_policy_integration_test",
     srcs = ["cilium_websocket_policy_integration_test.cc"],
     deps = [
+        ":accesslog_server_lib",
         ":bpf_metadata_lib",
         ":cilium_http_integration_lib",
         ":cilium_tcp_integration_lib",
+        ":http_transparency_util_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
         "//cilium:websocket_lib",

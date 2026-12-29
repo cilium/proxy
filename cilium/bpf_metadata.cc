@@ -210,7 +210,7 @@ Config::Config(const ::cilium::BpfMetadata& config,
       ipv6_source_address_(
           Network::Utility::parseInternetAddressNoThrow(config.ipv6_source_address())),
       enforce_policy_on_l7lb_(config.enforce_policy_on_l7lb()),
-      l7lb_policy_name_(config.l7lb_policy_name()),
+      l7lb_policy_name_(config.l7lb_policy_name()), http_transparency_(config.http_transparency()),
       ipcache_entry_ttl_(
           PROTOBUF_GET_MS_OR_DEFAULT(config, cache_entry_ttl, DEFAULT_CACHE_ENTRY_TTL_MS)),
       random_(context.serverFactoryContext().api().randomGenerator()),
@@ -228,6 +228,18 @@ Config::Config(const ::cilium::BpfMetadata& config,
   }
   if (is_l7lb_ && is_ingress_) {
     throw EnvoyException("cilium.bpf_metadata: is_l7lb may not be set with is_ingress");
+  }
+  // A newer agent may send a mode this proxy does not know.
+  if (!::cilium::HttpTransparency_IsValid(http_transparency_)) {
+    ENVOY_LOG(warn, "cilium.bpf_metadata: Unknown http_transparency {}, using NONE",
+              static_cast<int>(http_transparency_));
+    http_transparency_ = ::cilium::NONE;
+  }
+  // A north/south L7 LB is the trust edge, where clients could forge the preserved headers.
+  if (http_transparency_ != ::cilium::NONE && is_l7lb_ && !use_original_source_address_) {
+    ENVOY_LOG(warn, "cilium.bpf_metadata: Ignoring http_transparency {} on a north/south L7 LB",
+              ::cilium::HttpTransparency_Name(http_transparency_));
+    http_transparency_ = ::cilium::NONE;
   }
   if ((ipv4_source_address_ &&
        ipv4_source_address_->ip()->version() != Network::Address::IpVersion::v4) ||
@@ -554,7 +566,7 @@ Config::extractSocketMetadata(Network::ConnectionSocket& socket) {
       mark, ingress_source_identity, source_identity, is_ingress_, is_l7lb_, dip->port(),
       std::move(pod_ip), std::move(ingress_policy_name), std::move(src_address),
       std::move(source_addresses.ipv4_), std::move(source_addresses.ipv6_), std::move(dst_address),
-      shared_from_this(), proxy_id_, sni)};
+      shared_from_this(), proxy_id_, sni, http_transparency_)};
 }
 
 Network::FilterStatus Instance::onAccept(Network::ListenerFilterCallbacks& cb) {

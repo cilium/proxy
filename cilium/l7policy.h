@@ -6,6 +6,7 @@
 
 #include "envoy/buffer/buffer.h"
 #include "envoy/common/optref.h"
+#include "envoy/common/random_generator.h"
 #include "envoy/common/time.h"
 #include "envoy/http/filter.h"
 #include "envoy/http/header_map.h"
@@ -46,13 +47,15 @@ struct FilterStats {
 class Config : public Logger::Loggable<Logger::Id::filter> {
 public:
   Config(const std::string& access_log_path, const std::string& denied_403_body,
-         TimeSource& time_source, Stats::Scope& scope, bool is_upstream);
-  Config(const ::cilium::L7Policy& config, TimeSource& time_source, Stats::Scope& scope,
+         TimeSource& time_source, Random::RandomGenerator& random, Stats::Scope& scope,
          bool is_upstream);
+  Config(const ::cilium::L7Policy& config, TimeSource& time_source, Random::RandomGenerator& random,
+         Stats::Scope& scope, bool is_upstream);
 
   void log(AccessLog::Entry&, ::cilium::EntryType);
 
   TimeSource& time_source_;
+  Random::RandomGenerator& random_;
   FilterStats stats_;
   std::string denied_403_body_;
   bool is_upstream_;

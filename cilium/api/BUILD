@@ -26,6 +26,11 @@ api_cc_py_proto_library(
 )
 
 api_cc_py_proto_library(
+    name = "http_transparency",
+    srcs = ["http_transparency.proto"],
+)
+
+api_cc_py_proto_library(
     name = "network_filter",
     srcs = ["network_filter.proto"],
 )

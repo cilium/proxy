@@ -46,11 +46,11 @@ struct SocketMetadata : public Logger::Loggable<Logger::Id::filter> {
                  Network::Address::InstanceConstSharedPtr source_address_ipv6,
                  Network::Address::InstanceConstSharedPtr original_dest_address,
                  const PolicyResolverSharedPtr& policy_resolver, uint16_t proxy_id,
-                 absl::string_view sni)
+                 absl::string_view sni, ::cilium::HttpTransparency http_transparency)
       : ingress_source_identity_(ingress_source_identity), source_identity_(source_identity),
         ingress_(ingress), is_l7lb_(l7lb), port_(port), pod_ip_(std::move(pod_ip)),
         ingress_policy_name_(std::move(ingress_policy_name)), proxy_id_(proxy_id), sni_(sni),
-        policy_resolver_(policy_resolver), mark_(mark),
+        http_transparency_(http_transparency), policy_resolver_(policy_resolver), mark_(mark),
         original_source_address_(std::move(original_source_address)),
         source_address_ipv4_(std::move(source_address_ipv4)),
         source_address_ipv6_(std::move(source_address_ipv6)),
@@ -59,7 +59,7 @@ struct SocketMetadata : public Logger::Loggable<Logger::Id::filter> {
   std::shared_ptr<Envoy::Cilium::CiliumPolicyFilterState> buildCiliumPolicyFilterState() {
     return std::make_shared<Envoy::Cilium::CiliumPolicyFilterState>(
         ingress_source_identity_, source_identity_, ingress_, is_l7lb_, port_, std::move(pod_ip_),
-        std::move(ingress_policy_name_), policy_resolver_, proxy_id_, sni_);
+        std::move(ingress_policy_name_), policy_resolver_, proxy_id_, sni_, http_transparency_);
   };
 
   std::shared_ptr<Envoy::Cilium::CiliumMarkSocketOption> buildCiliumMarkSocketOption() {
@@ -103,6 +103,7 @@ struct SocketMetadata : public Logger::Loggable<Logger::Id::filter> {
   std::string ingress_policy_name_; // Ingress policy to enforce, if any
   uint16_t proxy_id_;
   std::string sni_;
+  ::cilium::HttpTransparency http_transparency_;
   const PolicyResolverSharedPtr policy_resolver_;
 
   uint32_t mark_;
@@ -146,6 +147,7 @@ public:
   Network::Address::InstanceConstSharedPtr ipv6_source_address_;
   bool enforce_policy_on_l7lb_;
   std::string l7lb_policy_name_;
+  ::cilium::HttpTransparency http_transparency_;
   std::chrono::milliseconds ipcache_entry_ttl_;
   Random::RandomGenerator& random_;
   envoy::config::core::v3::ConfigSource config_source_;

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "envoy/config/bootstrap/v3/bootstrap.pb.h"
 #include "envoy/network/address.h"
 
 #include "source/common/common/logger.h"
@@ -15,6 +16,7 @@
 
 #include "test/integration/http_integration.h"
 #include "test/test_common/environment.h"
+#include "test/test_common/network_utility.h"
 #include "test/test_common/utility.h"
 
 #include "absl/time/clock.h"
@@ -22,7 +24,9 @@
 #include "cilium/api/accesslog.pb.h"
 #include "cilium/secret_watcher.h"
 #include "tests/bpf_metadata.h" // host_map_config
+#include "tests/bpf_metadata.pb.h"
 #include "tests/cilium_http_integration.h"
+#include "tests/http_transparency_util.h"
 
 namespace Envoy {
 
@@ -294,6 +298,10 @@ static_resources:
           codec_type: auto
           use_remote_address: true
           skip_xff_append: true
+          early_header_mutation_extensions:
+          - name: cilium.http_transparency
+            typed_config:
+              "@type": type.googleapis.com/cilium.HttpTransparencyCapture
           http_filters:
           - name: test_l7policy
             typed_config:
@@ -323,15 +331,7 @@ public:
       : CiliumHttpIntegrationTest(fmt::format(
             fmt::runtime(TestEnvironment::substitute(cilium_upstream_config_fmt, GetParam())),
             "false")) {
-    host_map_config = R"EOF(version_info: "0"
-resources:
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 173
-  host_addresses: [ "192.168.0.1", "f00d::1" ]
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 1
-  host_addresses: [ "127.0.0.0/8", "::/104" ]
-)EOF";
+    host_map_config = EGRESS_HOST_MAP_CONFIG;
   }
   CiliumIntegrationTest(const std::string& config) : CiliumHttpIntegrationTest(config) {}
 
@@ -662,15 +662,7 @@ public:
       : CiliumIntegrationTest(fmt::format(
             fmt::runtime(TestEnvironment::substitute(cilium_upstream_config_fmt, GetParam())),
             "false")) {
-    host_map_config = R"EOF(version_info: "0"
-resources:
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 173
-  host_addresses: [ "192.168.0.1", "f00d::1" ]
-- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
-  policy: 1
-  host_addresses: [ "127.0.0.0/8", "::/104" ]
-)EOF";
+    host_map_config = EGRESS_HOST_MAP_CONFIG;
   }
 };
 
@@ -919,6 +911,51 @@ TEST_P(SDSIntegrationTest, TestMissingSDSSecretOnUpdate) {
   EXPECT_TRUE(expectAccessLogDeniedTo([](const ::cilium::LogEntry& entry) {
     const auto& http = entry.http();
     return http.rejected_headers_size() == 0 && http.missing_headers_size() == 0;
+  }));
+}
+
+using ::cilium::TestBpfMetadata;
+
+class HttpTransparencyL7LbTest : public CiliumIntegrationEgressTest {
+public:
+  void configure(TestBpfMetadata::HttpTransparency mode, bool east_west) {
+    config_helper_.addConfigModifier([=](envoy::config::bootstrap::v3::Bootstrap& bootstrap) {
+      editBpfMetadata(bootstrap, 0, [=](TestBpfMetadata& config) {
+        config.set_use_original_source_address(east_west);
+        config.set_http_transparency(mode);
+      });
+    });
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(IpVersions, HttpTransparencyL7LbTest,
+                         testing::ValuesIn(TestEnvironment::getIpVersionsForTest()));
+
+TEST_P(HttpTransparencyL7LbTest, EastWestPreservesForwardingHeaders) {
+  configure(TestBpfMetadata::FULL, true);
+  const auto request = forwardedRequest("/allowed");
+  expectPreserved(request, forward(request));
+}
+
+TEST_P(HttpTransparencyL7LbTest, EastWestKeepsAbsentHeadersAbsent) {
+  configure(TestBpfMetadata::FULL, true);
+  const auto request = bareRequest("/allowed");
+  expectPreserved(request, forward(request));
+}
+
+TEST_P(HttpTransparencyL7LbTest, NorthSouthRewritesForwardingHeaders) {
+  configure(TestBpfMetadata::FULL, false);
+  const auto request = forwardedRequest("/allowed");
+  expectRewritten(request, forward(request), Network::Test::getLoopbackAddressString(GetParam()));
+}
+
+TEST_P(HttpTransparencyL7LbTest, EastWestTraceGeneratesMissingRequestId) {
+  configure(TestBpfMetadata::TRACE, true);
+  const std::string request_id(forward(bareRequest("/allowed")).getRequestIdValue());
+
+  EXPECT_FALSE(request_id.empty());
+  EXPECT_TRUE(expectAccessLogRequestTo([&request_id](const ::cilium::LogEntry& entry) {
+    return getHeader(entry.http().headers(), "x-request-id") == request_id;
   }));
 }
 

@@ -5,9 +5,11 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 
+#include "envoy/config/bootstrap/v3/bootstrap.pb.h"
 #include "envoy/network/address.h"
 #include "envoy/network/socket.h"
 
@@ -17,7 +19,14 @@
 #include "test/test_common/network_utility.h"
 #include "test/test_common/utility.h"
 
+#include "absl/strings/match.h"
+#include "absl/strings/str_cat.h"
+#include "cilium/api/accesslog.pb.h"
+#include "tests/accesslog_server.h"
+#include "tests/bpf_metadata.h" // original_dst_address
+#include "tests/bpf_metadata.pb.h"
 #include "tests/cilium_tcp_integration.h"
+#include "tests/http_transparency_util.h"
 
 namespace Envoy {
 
@@ -25,7 +34,7 @@ namespace Envoy {
 // Cilium filters with TCP proxy
 //
 
-// params: is_ingress ("true", "false")
+// params: is_ingress ("true", "false"), policy listener port, WebSocket server listener port
 const std::string cilium_tcp_proxy_config_fmt = R"EOF(
 admin:
   address:
@@ -36,16 +45,8 @@ static_resources:
   clusters:
   - name: cluster1
     connect_timeout: 5s
-    type: STATIC
-    load_assignment:
-      cluster_name: internal-cluster
-      endpoints:
-      - lb_endpoints:
-        - endpoint:
-            address:
-              socket_address:
-                address: 127.0.0.1
-                port_value: 0
+    type: ORIGINAL_DST
+    lb_policy: CLUSTER_PROVIDED
   - name: xds-grpc-cilium
     connect_timeout:
       seconds: 5
@@ -90,6 +91,11 @@ static_resources:
       socket_address:
         address: 127.0.0.1
         port_value: 0
+    listener_filters:
+      name: test_bpf_metadata
+      typed_config:
+        "@type": type.googleapis.com/cilium.TestBpfMetadata
+        is_ingress: false
     filter_chains:
       filters:
       - name: cilium.network.websocket.client
@@ -130,6 +136,10 @@ static_resources:
           codec_type: auto
           use_remote_address: true
           skip_xff_append: true
+          early_header_mutation_extensions:
+          - name: cilium.http_transparency
+            typed_config:
+              "@type": type.googleapis.com/cilium.HttpTransparencyCapture
           http_filters:
           - name: test_l7policy
             typed_config:
@@ -170,10 +180,27 @@ static_resources:
           cluster: cluster1
 )EOF";
 
+std::map<std::string, std::string>
+forwardingHeaders(const std::map<std::string, std::string>& headers) {
+  std::map<std::string, std::string> found;
+  for (const char* name : ForwardingHeaderNames) {
+    const auto header = headers.find(name);
+    if (header != headers.end()) {
+      found.insert(*header);
+    }
+  }
+  return found;
+}
+
 class CiliumWebSocketIntegrationTest : public CiliumTcpIntegrationTest {
 public:
   CiliumWebSocketIntegrationTest()
       : CiliumWebSocketIntegrationTest(reserveInternalListenerPorts(GetParam())) {}
+
+  ~CiliumWebSocketIntegrationTest() override {
+    test_server_.reset();
+    fake_upstreams_.clear();
+  }
 
   void initialize() override {
     CiliumTcpIntegrationTest::initialize();
@@ -226,6 +253,56 @@ public:
         reserved_ports.first_port_, reserved_ports.second_port_);
   }
 
+  void tunnelData() {
+    initialize();
+    IntegrationTcpClientPtr tcp_client = makeTcpConnection(lookupPort("tcp_proxy"));
+    ASSERT_TRUE(tcp_client->write("hello"));
+    FakeRawConnectionPtr fake_upstream_connection;
+    ASSERT_TRUE(fake_upstreams_[0]->waitForRawConnection(fake_upstream_connection));
+
+    std::string received;
+    ASSERT_TRUE(fake_upstream_connection->waitForData(5, &received));
+    ASSERT_EQ(received, "hello");
+    ASSERT_TRUE(fake_upstream_connection->write("world"));
+    CILIUM_ASSERT_TCP_RESPONSE(tcp_client, testing::StartsWith("world"));
+
+    ASSERT_TRUE(fake_upstream_connection->close());
+    ASSERT_TRUE(fake_upstream_connection->waitForDisconnect());
+    tcp_client->waitForHalfClose();
+    tcp_client->close();
+  }
+
+  void expectTransparentHandshake(::cilium::TestBpfMetadata::HttpTransparency mode) {
+    config_helper_.addConfigModifier([mode](envoy::config::bootstrap::v3::Bootstrap& bootstrap) {
+      constexpr int policy_listener = 1;
+      editBpfMetadata(bootstrap, policy_listener, [mode](::cilium::TestBpfMetadata& config) {
+        config.set_http_transparency(mode);
+      });
+    });
+    ASSERT_NO_FATAL_FAILURE(tunnelData());
+    const auto client = clientHandshakeHeaders();
+    const auto server = serverHandshakeHeaders();
+
+    EXPECT_THAT(client, testing::Contains(testing::Key("x-request-id")));
+    EXPECT_EQ(forwardingHeaders(client), forwardingHeaders(server));
+    EXPECT_THAT(server, testing::Contains(testing::Pair("x-envoy-original-dst-host",
+                                                        original_dst_address->asString())));
+    EXPECT_THAT(server, testing::Not(testing::Contains(testing::Key(StashHeader.get()))));
+  }
+
+  std::map<std::string, std::string> clientHandshakeHeaders() {
+    return loggedRequestHeaders(
+        [](const ::cilium::LogEntry& entry) { return !entry.is_ingress(); });
+  }
+
+  std::map<std::string, std::string> serverHandshakeHeaders() {
+    const std::string server_port =
+        absl::StrCat(":", reserved_internal_listener_ports_.second_port_);
+    return loggedRequestHeaders([&server_port](const ::cilium::LogEntry& entry) {
+      return absl::EndsWith(entry.destination_address(), server_port);
+    });
+  }
+
   std::string testPolicyFmt() override {
     return TestEnvironment::substitute(R"EOF(version_info: "0"
 resources:
@@ -251,6 +328,24 @@ private:
       : CiliumTcpIntegrationTest(makeConfig(GetParam(), reserved_ports)),
         reserved_internal_listener_ports_(std::move(reserved_ports)) {}
 
+  template <typename P> std::map<std::string, std::string> loggedRequestHeaders(P&& match) {
+    const auto entry = access_log_server_.waitForMessage([&match](const ::cilium::LogEntry& entry) {
+      return entry.entry_type() == ::cilium::EntryType::Request && match(entry);
+    });
+    std::map<std::string, std::string> headers;
+    EXPECT_TRUE(entry.has_value());
+    if (entry.has_value()) {
+      for (const auto& header : entry->http().headers()) {
+        headers.emplace(header.key(), header.value());
+      }
+      if (!entry->http().scheme().empty()) {
+        headers.emplace("x-forwarded-proto", entry->http().scheme());
+      }
+    }
+    return headers;
+  }
+
+  AccessLogServer access_log_server_{TestEnvironment::unixDomainSocketPath("access_log.sock")};
   ReservedInternalListenerPorts reserved_internal_listener_ports_;
 };
 
@@ -373,6 +468,31 @@ TEST_P(CiliumWebSocketIntegrationTest, CiliumWebSocketLargeWrite) {
   // enabled and downstream resume metric will be emitted.
   EXPECT_EQ(downstream_pauses, 2);
   EXPECT_EQ(downstream_resumes, 2);
+}
+
+TEST_P(CiliumWebSocketIntegrationTest, CiliumWebSocketHandshakeThroughPolicy) {
+  ASSERT_NO_FATAL_FAILURE(tunnelData());
+  const auto client = clientHandshakeHeaders();
+  const auto server = serverHandshakeHeaders();
+
+  ASSERT_THAT(client, testing::Contains(testing::Key("x-request-id")));
+  EXPECT_THAT(server, testing::Contains(
+                          testing::Pair("x-request-id", testing::Ne(client.at("x-request-id")))));
+  EXPECT_THAT(server, testing::Contains(
+                          testing::Pair("x-envoy-external-address",
+                                        Network::Test::getLoopbackAddressString(GetParam()))));
+  EXPECT_THAT(server, testing::Contains(testing::Pair("x-forwarded-proto", "http")));
+  EXPECT_THAT(server, testing::Contains(testing::Pair("x-envoy-original-dst-host",
+                                                      original_dst_address->asString())));
+  EXPECT_THAT(server, testing::Not(testing::Contains(testing::Key(StashHeader.get()))));
+}
+
+TEST_P(CiliumWebSocketIntegrationTest, CiliumWebSocketTraceHandshakeThroughPolicy) {
+  expectTransparentHandshake(::cilium::TestBpfMetadata::TRACE);
+}
+
+TEST_P(CiliumWebSocketIntegrationTest, CiliumWebSocketFullHandshakeThroughPolicy) {
+  expectTransparentHandshake(::cilium::TestBpfMetadata::FULL);
 }
 
 } // namespace Envoy

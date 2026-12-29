@@ -22,6 +22,16 @@
 
 namespace Envoy {
 
+inline const std::string EGRESS_HOST_MAP_CONFIG = R"EOF(version_info: "0"
+resources:
+- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
+  policy: 173
+  host_addresses: [ "192.168.0.1", "f00d::1" ]
+- "@type": type.googleapis.com/cilium.NetworkPolicyHosts
+  policy: 1
+  host_addresses: [ "127.0.0.0/8", "::/104" ]
+)EOF";
+
 class CiliumHttpIntegrationTest : public HttpIntegrationTest,
                                   public testing::TestWithParam<Network::Address::IpVersion> {
 public:
@@ -79,6 +89,16 @@ public:
       }
     }
     return false;
+  }
+
+  // Returns the headers that the upstream received.
+  const Http::RequestHeaderMap& forward(const Http::RequestHeaderMap& headers) {
+    initialize();
+    codec_client_ = makeHttpConnection(lookupPort("http"));
+    auto response = sendRequestAndWaitForResponse(Http::TestRequestHeaderMapImpl(headers), 0,
+                                                  default_response_headers_, 0);
+    EXPECT_EQ("200", response->headers().getStatusValue());
+    return upstream_request_->headers();
   }
 
   AccessLogServer accessLogServer_;
