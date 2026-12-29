@@ -372,9 +372,11 @@ envoy_cc_test(
     name = "cilium_websocket_policy_integration_test",
     srcs = ["cilium_websocket_policy_integration_test.cc"],
     deps = [
+        ":accesslog_server_lib",
         ":bpf_metadata_lib",
         ":cilium_http_integration_lib",
         ":cilium_tcp_integration_lib",
+        ":http_transparency_util_lib",
         "//cilium:l7policy_lib",
         "//cilium:network_filter_lib",
         "//cilium:websocket_lib",
