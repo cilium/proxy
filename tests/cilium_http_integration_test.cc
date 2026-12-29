@@ -1,6 +1,7 @@
 // <gtest.h> TEST
 #include <fmt/base.h>
 #include <fmt/format.h>
+#include <gmock/gmock.h>
 #include <gtest/gtest-param-test.h>
 #include <gtest/gtest.h>
 
@@ -1319,6 +1320,9 @@ resources:
   egress_per_port_policies: *policies
 )EOF";
 
+const std::string UuidPattern =
+    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+
 using ::cilium::TestBpfMetadata;
 
 class HttpTransparencyIntegrationTest : public CiliumIntegrationTest {
@@ -1355,6 +1359,26 @@ public:
     return upstream;
   }
 
+  std::string forwardGeneratingRequestId(Http::TestRequestHeaderMapImpl request) {
+    const auto& upstream = forward(request);
+    const std::string request_id(upstream.getRequestIdValue());
+
+    EXPECT_THAT(request_id, testing::MatchesRegex(UuidPattern));
+    request.setRequestId(request_id);
+    expectPreserved(request, upstream);
+    return request_id;
+  }
+
+  void expectGeneratedRequestId(const Http::TestRequestHeaderMapImpl& request) {
+    const auto request_id = forwardGeneratingRequestId(request);
+    const auto has_request_id = [&request_id](const ::cilium::LogEntry& entry) {
+      return getHeader(entry.http().headers(), "x-request-id") == request_id;
+    };
+
+    EXPECT_TRUE(expectAccessLogRequestTo(has_request_id));
+    EXPECT_TRUE(expectAccessLogResponseTo(has_request_id));
+  }
+
   void expectPolicyHeaderEditsWin() {
     auto request = bareRequest("/edited");
     request.setForwardedProto("http");
@@ -1362,6 +1386,12 @@ public:
 
     EXPECT_EQ("https", upstream.getForwardedProtoValue());
     EXPECT_EQ("192.0.2.1", upstream.getEnvoyExternalAddressValue());
+  }
+
+  static Http::TestRequestHeaderMapImpl requestWithoutId() {
+    auto request = forwardedRequest("/allowed");
+    request.removeRequestId();
+    return request;
   }
 
   static Http::TestRequestHeaderMapImpl requestWithEmptyId() {
@@ -1466,6 +1496,46 @@ TEST_P(HttpTransparencyIntegrationTest, FullWithoutCaptureRewritesForwardingHead
   const auto& upstream = forwardRewritten(request);
 
   EXPECT_TRUE(upstream.get(StashHeader).empty());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceIngressPreservesForwardingHeaders) {
+  configure(TestBpfMetadata::TRACE);
+  forwardPreserved(forwardedRequest("/allowed"));
+  EXPECT_TRUE(expectAccessLogRequestTo([](const ::cilium::LogEntry& entry) {
+    return getHeader(entry.http().headers(), "x-request-id") == "client-request-id";
+  }));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceIngressGeneratesMissingRequestId) {
+  configure(TestBpfMetadata::TRACE);
+  expectGeneratedRequestId(requestWithoutId());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceIngressGeneratesEmptyRequestId) {
+  configure(TestBpfMetadata::TRACE);
+  expectGeneratedRequestId(requestWithEmptyId());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceEgressPreservesForwardingHeaders) {
+  configure(TestBpfMetadata::TRACE, false);
+  forwardPreserved(forwardedRequest("/allowed"));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceEgressGeneratesMissingRequestId) {
+  configure(TestBpfMetadata::TRACE, false);
+  expectGeneratedRequestId(requestWithoutId());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceGeneratesMissingRequestIdWhenHcmDoesNot) {
+  configure(TestBpfMetadata::TRACE);
+  configureHcm([](auto& hcm) { hcm.mutable_generate_request_id()->set_value(false); });
+  expectGeneratedRequestId(requestWithoutId());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, TraceGeneratesEmptyRequestIdWhenHcmDoesNot) {
+  configure(TestBpfMetadata::TRACE);
+  configureHcm([](auto& hcm) { hcm.mutable_generate_request_id()->set_value(false); });
+  expectGeneratedRequestId(requestWithEmptyId());
 }
 
 } // namespace Envoy

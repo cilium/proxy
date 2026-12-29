@@ -11,6 +11,7 @@
 #include "source/common/stats/isolated_store_impl.h"
 #include "source/common/stream_info/stream_info_impl.h"
 
+#include "test/mocks/common.h"
 #include "test/mocks/http/mocks.h"
 #include "test/mocks/network/connection.h"
 #include "test/test_common/simulated_time_system.h"
@@ -36,7 +37,8 @@ public:
 class L7PolicyResponseTest : public testing::Test {
 protected:
   L7PolicyResponseTest()
-      : config_(std::make_shared<Config>("", "", time_system_, *stats_.rootScope(), false)),
+      : config_(
+            std::make_shared<Config>("", "", time_system_, random_, *stats_.rootScope(), false)),
         filter_(config_) {
     ON_CALL(callbacks_, connection())
         .WillByDefault(testing::Return(OptRef<const Network::Connection>{connection_}));
@@ -56,6 +58,7 @@ protected:
   }
 
   Event::SimulatedTimeSystem time_system_;
+  testing::NiceMock<Random::MockRandomGenerator> random_;
   Stats::IsolatedStoreImpl stats_;
   testing::NiceMock<Network::MockConnection> connection_;
   testing::NiceMock<TestStreamDecoderFilterCallbacks> callbacks_;

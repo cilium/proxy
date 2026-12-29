@@ -949,4 +949,14 @@ TEST_P(HttpTransparencyL7LbTest, NorthSouthRewritesForwardingHeaders) {
   expectRewritten(request, forward(request), Network::Test::getLoopbackAddressString(GetParam()));
 }
 
+TEST_P(HttpTransparencyL7LbTest, EastWestTraceGeneratesMissingRequestId) {
+  configure(TestBpfMetadata::TRACE, true);
+  const std::string request_id(forward(bareRequest("/allowed")).getRequestIdValue());
+
+  EXPECT_FALSE(request_id.empty());
+  EXPECT_TRUE(expectAccessLogRequestTo([&request_id](const ::cilium::LogEntry& entry) {
+    return getHeader(entry.http().headers(), "x-request-id") == request_id;
+  }));
+}
+
 } // namespace Envoy

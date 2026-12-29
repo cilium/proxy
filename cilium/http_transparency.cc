@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "envoy/common/random_generator.h"
 #include "envoy/http/early_header_mutation.h"
 #include "envoy/http/header_map.h"
 #include "envoy/registry/registry.h"
@@ -116,7 +117,8 @@ void captureForwardingHeaders(Http::RequestHeaderMap& headers) {
   headers.setCopy(stashHeader(), stash);
 }
 
-bool restoreForwardingHeaders(Http::RequestHeaderMap& headers) {
+bool restoreForwardingHeaders(Http::RequestHeaderMap& headers, ::cilium::HttpTransparency mode,
+                              Random::RandomGenerator& random) {
   const auto stash = headers.get(stashHeader());
   if (stash.empty()) {
     return false;
@@ -126,7 +128,12 @@ bool restoreForwardingHeaders(Http::RequestHeaderMap& headers) {
   if (valid) {
     const auto names = preservedHeaders();
     for (size_t i = 0; i < names.size(); i++) {
-      if (values[i].has_value()) {
+      if (mode == ::cilium::TRACE && names[i] == &Http::Headers::get().RequestId &&
+          values[i].value_or("").empty()) {
+        if (headers.getRequestIdValue().empty()) {
+          headers.setRequestId(random.uuid());
+        }
+      } else if (values[i].has_value()) {
         headers.setCopy(*names[i], values[i].value());
       } else {
         headers.remove(*names[i]);

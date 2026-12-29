@@ -9,6 +9,7 @@
 #include "envoy/http/header_map.h"
 #include "envoy/stream_info/filter_state.h"
 
+#include "test/mocks/common.h"
 #include "test/mocks/stream_info/mocks.h"
 #include "test/test_common/utility.h"
 
@@ -23,41 +24,94 @@ namespace {
 
 const Http::LowerCaseString StashHeader{"x-cilium-http-transparency"};
 
-void rewriteForwardingHeaders(Http::RequestHeaderMap& headers) {
+void rewriteForwardingHeaders(Http::RequestHeaderMap& headers, bool generate_request_id = true) {
   headers.removeEnvoyInternalRequest();
   headers.setEnvoyExternalAddress("10.1.1.1");
   headers.setForwardedFor("10.2.2.2");
   headers.setForwardedProto("http");
-  headers.setRequestId("generated");
+  if (generate_request_id) {
+    headers.setRequestId("generated");
+  }
+}
+
+std::vector<Http::TestRequestHeaderMapImpl> requestsWithoutId() {
+  return {Http::TestRequestHeaderMapImpl{{":path", "/"}},
+          Http::TestRequestHeaderMapImpl{{":path", "/"}, {"x-request-id", ""}}};
 }
 
 TEST(HttpTransparencyTest, RestoresValues) {
-  Http::TestRequestHeaderMapImpl headers{{":path", "/"},
-                                         {"x-envoy-external-address", "198.51.100.7"},
-                                         {"x-envoy-internal", "true"},
-                                         {"x-forwarded-for", "203.0.113.9, 198.51.100.7"},
-                                         {"x-forwarded-proto", "https"},
-                                         {"x-request-id", "12:-3:x-"}};
-  const Http::TestRequestHeaderMapImpl received = headers;
+  for (const auto mode : {::cilium::TRACE, ::cilium::FULL}) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    Http::TestRequestHeaderMapImpl headers{{":path", "/"},
+                                           {"x-envoy-external-address", "198.51.100.7"},
+                                           {"x-envoy-internal", "true"},
+                                           {"x-forwarded-for", "203.0.113.9, 198.51.100.7"},
+                                           {"x-forwarded-proto", "https"},
+                                           {"x-request-id", "12:-3:x-"}};
+    const Http::TestRequestHeaderMapImpl received = headers;
 
-  captureForwardingHeaders(headers);
-  rewriteForwardingHeaders(headers);
-  EXPECT_TRUE(restoreForwardingHeaders(headers));
-  EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&received));
+    captureForwardingHeaders(headers);
+    rewriteForwardingHeaders(headers);
+    EXPECT_TRUE(restoreForwardingHeaders(headers, mode, random));
+    EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&received));
+  }
 }
 
 TEST(HttpTransparencyTest, RestoresAbsentAndEmptyHeaders) {
+  testing::StrictMock<Random::MockRandomGenerator> random;
   Http::TestRequestHeaderMapImpl headers{
       {":path", "/"}, {"x-forwarded-proto", ""}, {"x-request-id", ""}};
   const Http::TestRequestHeaderMapImpl received = headers;
 
   captureForwardingHeaders(headers);
   rewriteForwardingHeaders(headers);
-  EXPECT_TRUE(restoreForwardingHeaders(headers));
+  EXPECT_TRUE(restoreForwardingHeaders(headers, ::cilium::FULL, random));
   EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&received));
 }
 
+TEST(HttpTransparencyTest, FullGeneratesNoRequestId) {
+  for (const auto& received : requestsWithoutId()) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    Http::TestRequestHeaderMapImpl headers = received;
+
+    captureForwardingHeaders(headers);
+    rewriteForwardingHeaders(headers, false);
+    EXPECT_TRUE(restoreForwardingHeaders(headers, ::cilium::FULL, random));
+    EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&received));
+  }
+}
+
+TEST(HttpTransparencyTest, TraceKeepsGeneratedRequestId) {
+  for (const auto& received : requestsWithoutId()) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    Http::TestRequestHeaderMapImpl headers = received;
+
+    captureForwardingHeaders(headers);
+    rewriteForwardingHeaders(headers);
+    EXPECT_TRUE(restoreForwardingHeaders(headers, ::cilium::TRACE, random));
+    Http::TestRequestHeaderMapImpl expected = received;
+    expected.setRequestId("generated");
+    EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&expected));
+  }
+}
+
+TEST(HttpTransparencyTest, TraceGeneratesMissingRequestId) {
+  for (const auto& received : requestsWithoutId()) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    EXPECT_CALL(random, uuid());
+    Http::TestRequestHeaderMapImpl headers = received;
+
+    captureForwardingHeaders(headers);
+    rewriteForwardingHeaders(headers, false);
+    EXPECT_TRUE(restoreForwardingHeaders(headers, ::cilium::TRACE, random));
+    Http::TestRequestHeaderMapImpl expected = received;
+    expected.setRequestId(random.uuid_);
+    EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&expected));
+  }
+}
+
 TEST(HttpTransparencyTest, CaptureReplacesClientStash) {
+  testing::StrictMock<Random::MockRandomGenerator> random;
   Http::TestRequestHeaderMapImpl headers{{":path", "/"},
                                          {"x-cilium-http-transparency", "-4:true---"},
                                          {"x-cilium-http-transparency", "-"}};
@@ -65,26 +119,33 @@ TEST(HttpTransparencyTest, CaptureReplacesClientStash) {
   captureForwardingHeaders(headers);
   EXPECT_EQ(1, headers.get(StashHeader).size());
   rewriteForwardingHeaders(headers);
-  EXPECT_TRUE(restoreForwardingHeaders(headers));
+  EXPECT_TRUE(restoreForwardingHeaders(headers, ::cilium::FULL, random));
   const Http::TestRequestHeaderMapImpl expected{{":path", "/"}};
   EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&expected));
 }
 
 TEST(HttpTransparencyTest, RestoreWithoutStashChangesNothing) {
-  Http::TestRequestHeaderMapImpl headers{{":path", "/"}, {"x-forwarded-proto", "http"}};
-  const Http::TestRequestHeaderMapImpl received = headers;
+  for (const auto mode : {::cilium::TRACE, ::cilium::FULL}) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    Http::TestRequestHeaderMapImpl headers{{":path", "/"}, {"x-forwarded-proto", "http"}};
+    const Http::TestRequestHeaderMapImpl received = headers;
 
-  EXPECT_FALSE(restoreForwardingHeaders(headers));
-  EXPECT_EQ(received, headers);
+    EXPECT_FALSE(restoreForwardingHeaders(headers, mode, random));
+    EXPECT_EQ(received, headers);
+  }
 }
 
 TEST(HttpTransparencyTest, RestoreIgnoresForgedStash) {
-  Http::TestRequestHeaderMapImpl headers{
-      {":path", "/"}, {"x-forwarded-proto", "http"}, {"x-cilium-http-transparency", "-4:true---"}};
+  for (const auto mode : {::cilium::TRACE, ::cilium::FULL}) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
+    Http::TestRequestHeaderMapImpl headers{{":path", "/"},
+                                           {"x-forwarded-proto", "http"},
+                                           {"x-cilium-http-transparency", "-4:true---"}};
 
-  EXPECT_FALSE(restoreForwardingHeaders(headers));
-  const Http::TestRequestHeaderMapImpl expected{{":path", "/"}, {"x-forwarded-proto", "http"}};
-  EXPECT_EQ(expected, headers);
+    EXPECT_FALSE(restoreForwardingHeaders(headers, mode, random));
+    const Http::TestRequestHeaderMapImpl expected{{":path", "/"}, {"x-forwarded-proto", "http"}};
+    EXPECT_EQ(expected, headers);
+  }
 }
 
 TEST(HttpTransparencyTest, RestoreIgnoresMalformedStash) {
@@ -96,6 +157,7 @@ TEST(HttpTransparencyTest, RestoreIgnoresMalformedStash) {
       [](std::string& stash) { absl::StrReplaceAll({{"-4:true", "-4true"}}, &stash); },
   };
   for (const auto& mangle : manglers) {
+    testing::StrictMock<Random::MockRandomGenerator> random;
     Http::TestRequestHeaderMapImpl headers{{":path", "/"}, {"x-envoy-internal", "true"}};
     captureForwardingHeaders(headers);
     std::string stash(headers.get(StashHeader)[0]->value().getStringView());
@@ -103,20 +165,21 @@ TEST(HttpTransparencyTest, RestoreIgnoresMalformedStash) {
     headers.setCopy(StashHeader, stash);
     headers.removeEnvoyInternalRequest();
 
-    EXPECT_FALSE(restoreForwardingHeaders(headers)) << stash;
+    EXPECT_FALSE(restoreForwardingHeaders(headers, ::cilium::FULL, random)) << stash;
     const Http::TestRequestHeaderMapImpl expected{{":path", "/"}};
     EXPECT_EQ(expected, headers) << stash;
   }
 }
 
 TEST(HttpTransparencyTest, RestoreIgnoresRepeatedStash) {
+  testing::StrictMock<Random::MockRandomGenerator> random;
   Http::TestRequestHeaderMapImpl headers{{":path", "/"}, {"x-envoy-internal", "true"}};
   captureForwardingHeaders(headers);
   const std::string stash(headers.get(StashHeader)[0]->value().getStringView());
   headers.addCopy(StashHeader, stash);
   headers.removeEnvoyInternalRequest();
 
-  EXPECT_FALSE(restoreForwardingHeaders(headers));
+  EXPECT_FALSE(restoreForwardingHeaders(headers, ::cilium::FULL, random));
   const Http::TestRequestHeaderMapImpl expected{{":path", "/"}};
   EXPECT_EQ(expected, headers);
 }
@@ -152,14 +215,16 @@ TEST(HttpTransparencyCaptureTest, DoesNothingWithoutPolicyFilterState) {
 TEST(HttpTransparencyCaptureTest, CapturesUnderTraceAndFull) {
   for (const auto mode : {::cilium::TRACE, ::cilium::FULL}) {
     testing::NiceMock<StreamInfo::MockStreamInfo> stream_info;
+    testing::StrictMock<Random::MockRandomGenerator> random;
     setMode(stream_info, mode);
-    Http::TestRequestHeaderMapImpl headers{{":path", "/"}, {"x-envoy-internal", "true"}};
+    Http::TestRequestHeaderMapImpl headers{
+        {":path", "/"}, {"x-envoy-internal", "true"}, {"x-request-id", "client-request-id"}};
     const Http::TestRequestHeaderMapImpl received = headers;
 
     EXPECT_TRUE(HttpTransparencyCapture().mutate(headers, stream_info));
     EXPECT_EQ(1, headers.get(StashHeader).size());
     rewriteForwardingHeaders(headers);
-    EXPECT_TRUE(restoreForwardingHeaders(headers));
+    EXPECT_TRUE(restoreForwardingHeaders(headers, mode, random));
     EXPECT_THAT(&headers, HeaderMapEqualIgnoreOrder(&received));
   }
 }

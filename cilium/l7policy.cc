@@ -9,6 +9,8 @@
 #include <string>
 #include <utility>
 
+#include "envoy/api/api.h"
+#include "envoy/common/random_generator.h"
 #include "envoy/common/time.h"
 #include "envoy/http/codes.h"
 #include "envoy/http/filter.h"
@@ -54,7 +56,8 @@ private:
                                     DualInfo dual_info,
                                     Server::Configuration::ServerFactoryContext& context) override {
     auto config = std::make_shared<Cilium::Config>(proto_config, context.timeSource(),
-                                                   dual_info.scope, dual_info.is_upstream);
+                                                   context.api().randomGenerator(), dual_info.scope,
+                                                   dual_info.is_upstream);
     return [config](Http::FilterChainFactoryCallbacks& callbacks) mutable -> void {
       callbacks.addStreamFilter(std::make_shared<Cilium::AccessFilter>(config));
     };
@@ -71,8 +74,10 @@ REGISTER_FACTORY(UpstreamCiliumAccessFilterFactory,
                  Server::Configuration::UpstreamHttpFilterConfigFactory);
 
 Config::Config(const std::string& access_log_path, const std::string& denied_403_body,
-               TimeSource& time_source, Stats::Scope& scope, bool is_upstream)
-    : time_source_(time_source), stats_{ALL_CILIUM_STATS(POOL_COUNTER_PREFIX(scope, "cilium"))},
+               TimeSource& time_source, Random::RandomGenerator& random, Stats::Scope& scope,
+               bool is_upstream)
+    : time_source_(time_source), random_(random),
+      stats_{ALL_CILIUM_STATS(POOL_COUNTER_PREFIX(scope, "cilium"))},
       denied_403_body_(denied_403_body), is_upstream_(is_upstream), access_log_(nullptr) {
   if (!access_log_path.empty()) {
     access_log_ = AccessLog::open(access_log_path, time_source);
@@ -86,9 +91,10 @@ Config::Config(const std::string& access_log_path, const std::string& denied_403
   }
 }
 
-Config::Config(const ::cilium::L7Policy& config, TimeSource& time_source, Stats::Scope& scope,
-               bool is_upstream)
-    : Config(config.access_log_path(), config.denied_403_body(), time_source, scope, is_upstream) {}
+Config::Config(const ::cilium::L7Policy& config, TimeSource& time_source,
+               Random::RandomGenerator& random, Stats::Scope& scope, bool is_upstream)
+    : Config(config.access_log_path(), config.denied_403_body(), time_source, random, scope,
+             is_upstream) {}
 
 void Config::log(AccessLog::Entry& entry, ::cilium::EntryType type) {
   if (access_log_) {
@@ -178,7 +184,8 @@ Http::FilterHeadersStatus AccessFilter::decodeHeaders(Http::RequestHeaderMap& he
   ENVOY_CONN_LOG(debug, "cilium.l7policy: {} decodeHeaders()", conn.ref(),
                  config_->is_upstream_ ? "upstream" : "downstream");
 
-  if (policy_fs->http_transparency_ != ::cilium::NONE && !restoreForwardingHeaders(headers)) {
+  if (policy_fs->http_transparency_ != ::cilium::NONE &&
+      !restoreForwardingHeaders(headers, policy_fs->http_transparency_, config_->random_)) {
     ENVOY_CONN_LOG(debug, "cilium.l7policy: no captured forwarding headers left to restore",
                    conn.ref());
   }
