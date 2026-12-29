@@ -1,0 +1,30 @@
+From 85527e6e559344797bc37cc31e6dcfb45333bb6a Mon Sep 17 00:00:00 2001
+From: Tam Mach <tam.mach@cilium.io>
+Date: Tue, 29 Dec 2026 21:21:03 +1100
+Subject: [PATCH] runtime: Disable unified_mux by default
+
+Envoy 1.41 enables unified_mux by default. With it, SDS rejects SotW
+responses that omit a subscribed secret, which cilium-agent can send.
+
+Signed-off-by: Tam Mach <tam.mach@cilium.io>
+---
+ source/common/runtime/runtime_features.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/source/common/runtime/runtime_features.cc b/source/common/runtime/runtime_features.cc
+index bdc7dc2..b630f37 100644
+--- a/source/common/runtime/runtime_features.cc
++++ b/source/common/runtime/runtime_features.cc
+@@ -307,7 +307,8 @@ RUNTIME_GUARD(envoy_reloadable_features_udp_send_zero_length_datagrams);
+ RUNTIME_GUARD(envoy_reloadable_features_udp_set_do_not_fragment);
+ RUNTIME_GUARD(envoy_reloadable_features_uhv_allow_malformed_url_encoding);
+ RUNTIME_GUARD(envoy_reloadable_features_unambiguous_tls_session_context_id);
+-RUNTIME_GUARD(envoy_reloadable_features_unified_mux);
++// Cilium: the unified mux makes SDS NACK SotW responses that omit a subscribed secret.
++FALSE_RUNTIME_GUARD(envoy_reloadable_features_unified_mux);
+ RUNTIME_GUARD(envoy_reloadable_features_upstream_bind_config_fix_port_exhaustion);
+ // When enabled, local replies from upstream HTTP filters traverse upstream encoder filters and the
+ // router, where they can be retried. Downstream local_reply_config rules and downstream
+-- 
+2.98.0
+

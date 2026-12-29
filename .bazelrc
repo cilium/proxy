@@ -14,6 +14,10 @@ build:msan --per_file_copt=external/rules_cc[^/]*/cc/runfiles/runfiles[.]cc@-ftr
 # Retry on transient repository download failures
 common --experimental_repository_downloader_retries=5 
 
+# The builder images have $HOME, and so Bazel's default cache, inside the workspace, which Bazel 9
+# rejects for the repo contents cache.
+common --repo_contents_cache=
+
 # Build with Envoy's hermetic LLVM toolchain: clang, lld, libc++ and the glibc sysroots are
 # downloaded by Bazel and the toolchain is registered by Envoy's MODULE.bazel, so no compiler is
 # needed on the host or in the builder image. The target architecture is selected with
@@ -51,6 +55,3 @@ build:release_debug --define manual_stamp=manual_stamp
 # Always have LD_LIBRARY_PATH=/usr/cross-compat/lib defined in the test environment.
 # The path does not need to exist, but can be created when needed for running tests.
 build --test_env=LD_LIBRARY_PATH=/usr/cilium-cross-compat/lib
-
-# use same env option for query as upstream is using for build
-query --incompatible_merge_fixed_and_default_shell_env

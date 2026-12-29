@@ -26,7 +26,6 @@
 
 #include "source/common/common/logger.h"
 #include "source/common/network/utility.h"
-#include "source/common/protobuf/arena_wrapped_proto.h"
 #include "source/common/protobuf/message_validator_impl.h"
 #include "source/common/protobuf/utility.h"
 
@@ -72,8 +71,9 @@ public:
   PolicyHostDecoder() : validation_visitor_(ProtobufMessage::getNullValidationVisitor()) {}
 
   // Config::OpaqueResourceDecoder
-  ArenaWrappedProto<Protobuf::Message> decodeResource(const Protobuf::Any& resource) override {
-    ArenaWrappedProto<cilium::NetworkPolicyHosts> typed_message;
+  Protobuf::Arena::UniquePtr<Protobuf::Message> decodeResource(const Protobuf::Any& resource,
+                                                               Protobuf::Arena& arena) override {
+    auto typed_message = Protobuf::Arena::MakeUnique<cilium::NetworkPolicyHosts>(&arena);
     // If the Any is a synthetic empty message (e.g. because the resource field
     // was not set in Resource, this might be empty, so we shouldn't decode.
     if (!resource.type_url().empty()) {
@@ -87,8 +87,14 @@ public:
     return fmt::format("{}", dynamic_cast<const cilium::NetworkPolicyHosts&>(resource).policy());
   }
 
+  const Protobuf::ArenaOptions& arenaOptions() const override { return arena_options_; }
+
+  bool isDeterministic() const override { return true; }
+
 private:
   ProtobufMessage::ValidationVisitor& validation_visitor_;
+  const Protobuf::ArenaOptions arena_options_{.start_block_size = 8 * 1024,
+                                              .max_block_size = 1024 * 1024};
 };
 
 // clang-format off

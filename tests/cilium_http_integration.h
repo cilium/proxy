@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "envoy/common/pure.h"
-#include "envoy/http/header_map.h"
+#include "envoy/http/lower_case_string.h"
 #include "envoy/network/address.h"
 
 #include "source/common/protobuf/protobuf.h" // IWYU pragma: keep

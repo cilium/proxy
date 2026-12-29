@@ -1,4 +1,4 @@
-From a05eee3d4f193bf98eb679698add64dfcc2108ca Mon Sep 17 00:00:00 2001
+From f06e2874688b9adf123e2aee2ad987e68bdc4e6c Mon Sep 17 00:00:00 2001
 From: Cilium Authors <dev@cilium.io>
 Date: Mon, 24 Aug 2026 08:00:00 +0200
 Subject: [PATCH 7/8] network: Allow write filters to consume data after end
@@ -16,10 +16,10 @@ does not permit application data to be written to the transport after FIN.
  1 file changed, 12 insertions(+), 10 deletions(-)
 
 diff --git a/source/common/network/connection_impl.cc b/source/common/network/connection_impl.cc
-index 4b1190356d..85f56c8cef 100644
+index 44a4c74b54..301f46ea44 100644
 --- a/source/common/network/connection_impl.cc
 +++ b/source/common/network/connection_impl.cc
-@@ -588,16 +588,10 @@ void ConnectionImpl::write(Buffer::Instance& data, bool end_stream, bool through
+@@ -595,16 +595,10 @@ void ConnectionImpl::write(Buffer::Instance& data, bool end_stream, bool through
    ASSERT(!end_stream || enable_half_close_);
    ASSERT(dispatcher_.isThreadSafe());
  
@@ -40,7 +40,7 @@ index 4b1190356d..85f56c8cef 100644
      // NOTE: This is kind of a hack, but currently we don't support restart/continue on the write
      //       path, so we just pass around the buffer passed to us in this function. If we ever
      //       support buffer/restart/continue on the write path this needs to get more complicated.
-@@ -611,6 +605,14 @@ void ConnectionImpl::write(Buffer::Instance& data, bool end_stream, bool through
+@@ -622,6 +616,14 @@ void ConnectionImpl::write(Buffer::Instance& data, bool end_stream, bool through
      }
    }
  
@@ -56,5 +56,5 @@ index 4b1190356d..85f56c8cef 100644
    if (data.length() > 0 || end_stream) {
      ENVOY_CONN_LOG(trace, "writing {} bytes, end_stream {}", *this, data.length(), end_stream);
 -- 
-2.56.0
+2.98.0
 

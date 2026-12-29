@@ -317,7 +317,7 @@ public:
     auto cfg = std::move(server_config_or_error.value());
 
     auto factory_or_error = Extensions::TransportSockets::Tls::ServerSslSocketFactory::create(
-        std::move(cfg), context_manager_, factory_context_.serverFactoryContext().serverScope());
+        std::move(cfg), context_manager_, upstreamStatsScope());
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     THROW_IF_NOT_OK(factory_or_error.status());
     return std::move(factory_or_error.value());

@@ -79,7 +79,7 @@ TIDY_JOBS ?= $$(( $(shell sed -n "s/^MemAvailable: *\([0-9]*\).*\$$/\1/p" /proc/
 # Bazel names the execroot symlink after the workspace directory (bazel-proxy here, bazel-b in the
 # CI containers), so derive it rather than hardcoding it.
 LLVM_HOST_ARCH := $(subst aarch64,arm64,$(subst x86_64,x64,$(shell uname -m)))
-LLVM_TOOLS_BIN = bazel-$(notdir $(CURDIR))/external/envoy_toolshed++llvm_minimal_extension+llvm_minimal_linux_$(LLVM_HOST_ARCH)/bin
+LLVM_TOOLS_BIN = bazel-$(notdir $(CURDIR))/external/envoy_toolshed++llvm_toolchain_alias_extension+llvm_minimal_linux_$(LLVM_HOST_ARCH)/bin
 RUN_CLANG_TIDY = CLANG_TIDY=$(LLVM_TOOLS_BIN)/clang-tidy CLANG_APPLY_REPLACEMENTS=$(LLVM_TOOLS_BIN)/clang-apply-replacements tools/run_clang_tidy.sh
 
 # .clang-tidy must be present in the project directory and configured to ignore the same headers

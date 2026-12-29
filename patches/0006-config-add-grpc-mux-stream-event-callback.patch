@@ -1,4 +1,4 @@
-From b44c30f294f119aeb0a07f18efc137b1832c225a Mon Sep 17 00:00:00 2001
+From 446858cd8689adf09d6cd2f2c8caf35801966557 Mon Sep 17 00:00:00 2001
 From: Jarno Rajahalme <jarno@isovalent.com>
 Date: Mon, 17 Aug 2026 18:52:54 +1000
 Subject: [PATCH 6/8] config: add grpc mux stream event callback
@@ -23,7 +23,7 @@ Subject: [PATCH 6/8] config: add grpc mux stream event callback
  create mode 100644 source/common/config/grpc_mux_stream_event_tracker.h
 
 diff --git a/envoy/config/BUILD b/envoy/config/BUILD
-index 7304150354..4ff4bf2098 100644
+index 2e2daaaa47..122eb6e9cf 100644
 --- a/envoy/config/BUILD
 +++ b/envoy/config/BUILD
 @@ -83,6 +83,7 @@ envoy_cc_library(
@@ -35,7 +35,7 @@ index 7304150354..4ff4bf2098 100644
          ":subscription_interface",
          "//envoy/common:backoff_strategy_interface",
 diff --git a/envoy/config/grpc_mux.h b/envoy/config/grpc_mux.h
-index 4e7bd91a11..8f756f8cce 100644
+index 9a8763a112..a5fd800be7 100644
 --- a/envoy/config/grpc_mux.h
 +++ b/envoy/config/grpc_mux.h
 @@ -6,6 +6,7 @@
@@ -58,7 +58,7 @@ index 4e7bd91a11..8f756f8cce 100644
  /**
   * All control plane related stats. @see stats_macros.h
   */
-@@ -105,6 +111,18 @@ public:
+@@ -106,6 +112,18 @@ public:
     */
    virtual void start() PURE;
  
@@ -78,10 +78,10 @@ index 4e7bd91a11..8f756f8cce 100644
     * Pause discovery requests for a given API type. This is useful when we're processing an update
     * for LDS or CDS and don't want a flood of updates for RDS or EDS respectively. Discovery
 diff --git a/source/common/config/BUILD b/source/common/config/BUILD
-index 53fbc5b55e..7e0f6f8535 100644
+index 9bc0bc778d..2225472ca8 100644
 --- a/source/common/config/BUILD
 +++ b/source/common/config/BUILD
-@@ -88,11 +88,20 @@ envoy_cc_library(
+@@ -150,11 +150,20 @@ envoy_cc_library(
          "@abseil-cpp//absl/container:btree",
      ],
  )
@@ -180,7 +180,7 @@ index 266d5376d7..7eb0cfb913 100644
  
  } // namespace Config
 diff --git a/source/extensions/config_subscription/grpc/BUILD b/source/extensions/config_subscription/grpc/BUILD
-index 6b59e9fa35..1ade1b1591 100644
+index b34a9a7f7f..f406369c34 100644
 --- a/source/extensions/config_subscription/grpc/BUILD
 +++ b/source/extensions/config_subscription/grpc/BUILD
 @@ -30,6 +30,7 @@ envoy_cc_extension(
@@ -191,7 +191,7 @@ index 6b59e9fa35..1ade1b1591 100644
          ":grpc_stream_lib",
          ":xds_source_id_lib",
          "//envoy/config:custom_config_validators_interface",
-@@ -66,6 +67,7 @@ envoy_cc_library(
+@@ -65,6 +66,7 @@ envoy_cc_library(
          ":grpc_mux_context_lib",
          ":grpc_mux_failover_lib",
          ":grpc_stream_lib",
@@ -200,10 +200,10 @@ index 6b59e9fa35..1ade1b1591 100644
          ":watch_map_lib",
          "//envoy/config:custom_config_validators_interface",
 diff --git a/source/extensions/config_subscription/grpc/grpc_mux_impl.cc b/source/extensions/config_subscription/grpc/grpc_mux_impl.cc
-index dd9f77427c..f63fa417cc 100644
+index 6c00d539bd..1efea5989b 100644
 --- a/source/extensions/config_subscription/grpc/grpc_mux_impl.cc
 +++ b/source/extensions/config_subscription/grpc/grpc_mux_impl.cc
-@@ -575,6 +575,7 @@ void GrpcMuxImpl::onStreamEstablished() {
+@@ -573,6 +573,7 @@ void GrpcMuxImpl::onStreamEstablished() {
    for (const auto& type_url : subscriptions_) {
      queueDiscoveryRequest(type_url);
    }
@@ -211,7 +211,7 @@ index dd9f77427c..f63fa417cc 100644
  }
  
  void GrpcMuxImpl::onEstablishmentFailure(bool) {
-@@ -594,6 +595,7 @@ void GrpcMuxImpl::onEstablishmentFailure(bool) {
+@@ -592,6 +593,7 @@ void GrpcMuxImpl::onEstablishmentFailure(bool) {
        api_state.second->previously_fetched_data_ = true;
      }
    }
@@ -220,7 +220,7 @@ index dd9f77427c..f63fa417cc 100644
  
  void GrpcMuxImpl::queueDiscoveryRequest(absl::string_view queue_item) {
 diff --git a/source/extensions/config_subscription/grpc/grpc_mux_impl.h b/source/extensions/config_subscription/grpc/grpc_mux_impl.h
-index 3067c98db5..e7e79681c6 100644
+index 06c0ee0a07..39d6256cb8 100644
 --- a/source/extensions/config_subscription/grpc/grpc_mux_impl.h
 +++ b/source/extensions/config_subscription/grpc/grpc_mux_impl.h
 @@ -3,6 +3,7 @@
@@ -253,7 +253,7 @@ index 3067c98db5..e7e79681c6 100644
    // GrpcMux
    ScopedResume pause(const std::string& type_url) override;
    ScopedResume pause(const std::vector<std::string> type_urls) override;
-@@ -329,6 +338,7 @@ private:
+@@ -332,6 +341,7 @@ private:
    const bool skip_subsequent_node_;
    CustomConfigValidatorsPtr config_validators_;
    XdsConfigTrackerOptRef xds_config_tracker_;
@@ -262,10 +262,10 @@ index 3067c98db5..e7e79681c6 100644
    EdsResourcesCachePtr eds_resources_cache_;
    const std::string target_xds_authority_;
 diff --git a/source/extensions/config_subscription/grpc/new_grpc_mux_impl.cc b/source/extensions/config_subscription/grpc/new_grpc_mux_impl.cc
-index 57e1f86c8a..6fd416fc03 100644
+index ad9ffef411..d5817d4412 100644
 --- a/source/extensions/config_subscription/grpc/new_grpc_mux_impl.cc
 +++ b/source/extensions/config_subscription/grpc/new_grpc_mux_impl.cc
-@@ -198,6 +198,7 @@ void NewGrpcMuxImpl::onStreamEstablished() {
+@@ -191,6 +191,7 @@ void NewGrpcMuxImpl::onStreamEstablished() {
    first_request_on_stream_ = true;
    pausable_ack_queue_.clear();
    trySendDiscoveryRequests();
@@ -273,7 +273,7 @@ index 57e1f86c8a..6fd416fc03 100644
  }
  
  void NewGrpcMuxImpl::onEstablishmentFailure(bool next_attempt_may_send_initial_resource_version) {
-@@ -219,6 +220,7 @@ void NewGrpcMuxImpl::onEstablishmentFailure(bool next_attempt_may_send_initial_r
+@@ -212,6 +213,7 @@ void NewGrpcMuxImpl::onEstablishmentFailure(bool next_attempt_may_send_initial_r
      }
    } while (all_subscribed.size() != subscriptions_.size());
    should_send_initial_resource_versions_ = next_attempt_may_send_initial_resource_version;
@@ -282,7 +282,7 @@ index 57e1f86c8a..6fd416fc03 100644
  
  void NewGrpcMuxImpl::onWriteable() { trySendDiscoveryRequests(); }
 diff --git a/source/extensions/config_subscription/grpc/new_grpc_mux_impl.h b/source/extensions/config_subscription/grpc/new_grpc_mux_impl.h
-index 4419193961..9889891141 100644
+index dcabe49e55..97f66dee81 100644
 --- a/source/extensions/config_subscription/grpc/new_grpc_mux_impl.h
 +++ b/source/extensions/config_subscription/grpc/new_grpc_mux_impl.h
 @@ -1,6 +1,7 @@
@@ -293,14 +293,14 @@ index 4419193961..9889891141 100644
  
  #include "envoy/common/random_generator.h"
  #include "envoy/common/token_bucket.h"
-@@ -19,6 +20,7 @@
+@@ -18,6 +19,7 @@
  #include "source/extensions/config_subscription/grpc/grpc_mux_context.h"
  #include "source/extensions/config_subscription/grpc/grpc_mux_failover.h"
  #include "source/extensions/config_subscription/grpc/pausable_ack_queue.h"
 +#include "source/common/config/grpc_mux_stream_event_tracker.h"
  #include "source/extensions/config_subscription/grpc/watch_map.h"
+ #include "source/extensions/config_subscription/grpc/xds_mux/delta_subscription_state.h"
  
- namespace Envoy {
 @@ -49,6 +51,13 @@ public:
      shutdown_ = true;
      xds_config_tracker_.reset();
@@ -315,7 +315,7 @@ index 4419193961..9889891141 100644
  
    GrpcMuxWatchPtr addWatch(const std::string& type_url,
                             const absl::flat_hash_set<std::string>& resources,
-@@ -243,6 +252,7 @@ private:
+@@ -247,6 +256,7 @@ private:
  
    const LocalInfo::LocalInfo& local_info_;
    CustomConfigValidatorsPtr config_validators_;
@@ -324,10 +324,10 @@ index 4419193961..9889891141 100644
    XdsConfigTrackerOptRef xds_config_tracker_;
    const bool skip_subsequent_node_;
 diff --git a/source/extensions/config_subscription/grpc/xds_mux/BUILD b/source/extensions/config_subscription/grpc/xds_mux/BUILD
-index a0fa33be75..912f49b39c 100644
+index 7f88c3fbd7..0e63d53260 100644
 --- a/source/extensions/config_subscription/grpc/xds_mux/BUILD
 +++ b/source/extensions/config_subscription/grpc/xds_mux/BUILD
-@@ -71,6 +71,7 @@ envoy_cc_extension(
+@@ -76,6 +76,7 @@ envoy_cc_extension(
          "//source/extensions/config_subscription/grpc:eds_resources_cache_lib",
          "//source/extensions/config_subscription/grpc:grpc_mux_context_lib",
          "//source/extensions/config_subscription/grpc:grpc_mux_failover_lib",
@@ -336,10 +336,10 @@ index a0fa33be75..912f49b39c 100644
          "//source/extensions/config_subscription/grpc:pausable_ack_queue_lib",
          "//source/extensions/config_subscription/grpc:watch_map_lib",
 diff --git a/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.cc b/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.cc
-index 243e04a296..f90a4877f5 100644
+index 4ae1e9d1bb..73d7bff36d 100644
 --- a/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.cc
 +++ b/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.cc
-@@ -366,6 +366,7 @@ void GrpcMuxImpl<S, F, RQ, RS>::handleEstablishedStream() {
+@@ -420,6 +420,7 @@ void GrpcMuxImpl<S, F, RQ, RS>::handleEstablishedStream() {
    maybeUpdateQueueSizeStat(0);
    pausable_ack_queue_.clear();
    trySendDiscoveryRequests();
@@ -347,7 +347,7 @@ index 243e04a296..f90a4877f5 100644
  }
  
  template <class S, class F, class RQ, class RS>
-@@ -390,6 +391,7 @@ void GrpcMuxImpl<S, F, RQ, RS>::handleStreamEstablishmentFailure(
+@@ -444,6 +445,7 @@ void GrpcMuxImpl<S, F, RQ, RS>::handleStreamEstablishmentFailure(
      }
    } while (all_subscribed.size() != subscriptions_.size());
    should_send_initial_resource_versions_ = next_attempt_may_send_initial_resource_version;
@@ -356,7 +356,7 @@ index 243e04a296..f90a4877f5 100644
  
  template <class S, class F, class RQ, class RS>
 diff --git a/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.h b/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.h
-index 53b310fe7e..1ea9467db0 100644
+index 11380497b3..a0e4078974 100644
 --- a/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.h
 +++ b/source/extensions/config_subscription/grpc/xds_mux/grpc_mux_impl.h
 @@ -3,6 +3,7 @@
@@ -389,7 +389,7 @@ index 53b310fe7e..1ea9467db0 100644
    void updateWatch(const std::string& type_url, Watch* watch,
                     const absl::flat_hash_set<std::string>& resources,
                     const SubscriptionOptions& options);
-@@ -267,6 +276,7 @@ private:
+@@ -279,6 +288,7 @@ private:
    // this one is up to GrpcMux.
    const LocalInfo::LocalInfo& local_info_;
    Common::CallbackHandlePtr dynamic_update_callback_handle_;
@@ -397,7 +397,7 @@ index 53b310fe7e..1ea9467db0 100644
    CustomConfigValidatorsPtr config_validators_;
    XdsConfigTrackerOptRef xds_config_tracker_;
    XdsResourcesDelegateOptRef xds_resources_delegate_;
-@@ -310,6 +320,13 @@ private:
+@@ -328,6 +338,13 @@ private:
  class NullGrpcMuxImpl : public GrpcMux {
  public:
    void start() override {}
@@ -411,7 +411,7 @@ index 53b310fe7e..1ea9467db0 100644
  
    ScopedResume pause(const std::string&) override {
      return std::make_unique<Cleanup>([]() {});
-@@ -333,6 +350,9 @@ public:
+@@ -351,6 +368,9 @@ public:
  
    Upstream::LoadStatsReporter* loadStatsReporter() const override { return nullptr; }
    Upstream::LoadStatsReporter* maybeCreateLoadStatsReporter() override { return nullptr; }
@@ -420,12 +420,12 @@ index 53b310fe7e..1ea9467db0 100644
 +  GrpcMuxStreamEventTracker stream_event_tracker_;
  };
  
- } // namespace XdsMux
+ // Declare factories for unified xDS clients, so they can force linked in Envoy mobile.
 diff --git a/test/common/config/grpc_subscription_impl_test.cc b/test/common/config/grpc_subscription_impl_test.cc
-index e70750ed4f..b0f84d66f1 100644
+index f07cd4aed1..1d9e8817f7 100644
 --- a/test/common/config/grpc_subscription_impl_test.cc
 +++ b/test/common/config/grpc_subscription_impl_test.cc
-@@ -65,6 +65,42 @@ TEST_P(GrpcSubscriptionImplTest, RemoteStreamClose) {
+@@ -67,6 +67,42 @@ TEST_P(GrpcSubscriptionImplTest, RemoteStreamClose) {
    EXPECT_TRUE(statsAre(2, 0, 0, 1, 0, 0, 0, ""));
  }
  
@@ -469,10 +469,10 @@ index e70750ed4f..b0f84d66f1 100644
  // ignore later ones. This allows the nonce to be used.
  TEST_P(GrpcSubscriptionImplTest, RepeatedNonce) {
 diff --git a/test/mocks/config/mocks.h b/test/mocks/config/mocks.h
-index c3274c9d1f..3ab8387df1 100644
+index 5ea46d31c5..61ef20b610 100644
 --- a/test/mocks/config/mocks.h
 +++ b/test/mocks/config/mocks.h
-@@ -178,6 +178,10 @@ public:
+@@ -211,6 +211,10 @@ public:
    MOCK_METHOD(ScopedResume, pause, (const std::string& type_url), (override));
    MOCK_METHOD(ScopedResume, pause, (const std::vector<std::string> type_urls), (override));
  
@@ -484,5 +484,5 @@ index c3274c9d1f..3ab8387df1 100644
                (const absl::flat_hash_set<std::string>& resources, const std::string& type_url,
                 SubscriptionCallbacks& callbacks, SubscriptionStats& stats,
 -- 
-2.56.0
+2.98.0
 

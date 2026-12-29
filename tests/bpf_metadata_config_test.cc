@@ -13,6 +13,7 @@
 
 #include "envoy/api/api.h"
 #include "envoy/common/exception.h"
+#include "envoy/config/core/v3/socket_option.pb.h"
 #include "envoy/filesystem/watcher.h"
 #include "envoy/init/target.h"
 #include "envoy/init/watcher.h"

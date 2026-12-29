@@ -1,4 +1,4 @@
-From 2815f051dee010e4472f1aa2577e1b540c5a30e4 Mon Sep 17 00:00:00 2001
+From 0899947ac4ae49c15f4ec2cc4277feffc04c0312 Mon Sep 17 00:00:00 2001
 From: Jarno Rajahalme <jarno@isovalent.com>
 Date: Fri, 24 May 2024 18:27:28 +0200
 Subject: [PATCH 3/8] original_dst_cluster: Avoid multiple hosts for the same
@@ -495,5 +495,5 @@ index ff665dc300..818b8c31ff 100644
    std::optional<Config::MetadataKey> metadata_key_;
    std::optional<uint32_t> port_override_;
 -- 
-2.56.0
+2.98.0
 
