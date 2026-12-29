@@ -29,12 +29,20 @@ void AccessLogServer::clear() {
 
 std::optional<::cilium::LogEntry>
 AccessLogServer::waitForMessage(::cilium::EntryType entry_type, std::chrono::milliseconds timeout) {
+  return waitForMessage(
+      [entry_type](const ::cilium::LogEntry& entry) { return entry.entry_type() == entry_type; },
+      timeout);
+}
+
+std::optional<::cilium::LogEntry>
+AccessLogServer::waitForMessage(const std::function<bool(const ::cilium::LogEntry&)>& match,
+                                std::chrono::milliseconds timeout) {
   absl::MutexLock lock(&mutex_);
   std::optional<::cilium::LogEntry> entry;
-  auto predicate = [this, &entry, entry_type]() ABSL_SHARED_LOCKS_REQUIRED(mutex_) {
+  auto predicate = [this, &entry, &match]() ABSL_SHARED_LOCKS_REQUIRED(mutex_) {
     mutex_.AssertHeld();
     for (auto& msg : messages_) {
-      if (msg.entry_type() == entry_type) {
+      if (match(msg)) {
         entry = msg;
         return true;
       }

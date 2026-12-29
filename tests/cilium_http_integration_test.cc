@@ -19,6 +19,7 @@
 #include "envoy/extensions/filters/network/http_connection_manager/v3/http_connection_manager.pb.h"
 #include "envoy/http/header_map.h"
 #include "envoy/network/address.h"
+#include "envoy/network/socket.h"
 #include "envoy/service/discovery/v3/discovery.pb.h"
 
 #include "source/common/common/logger.h"
@@ -1536,6 +1537,155 @@ TEST_P(HttpTransparencyIntegrationTest, TraceGeneratesEmptyRequestIdWhenHcmDoesN
   configure(TestBpfMetadata::TRACE);
   configureHcm([](auto& hcm) { hcm.mutable_generate_request_id()->set_value(false); });
   expectGeneratedRequestId(requestWithEmptyId());
+}
+
+//  Routes the "http" egress listener to a second, ingress policy listener.
+class HttpTransparencyTwoHopTest : public HttpTransparencyIntegrationTest {
+public:
+  HttpTransparencyTwoHopTest() {
+    auto [address, socket] =
+        Network::Test::bindFreeLoopbackPort(GetParam(), Network::Socket::Type::Stream, true);
+    ingress_listener_socket_ = std::move(socket);
+    config_helper_.addConfigModifier([address = address](
+                                         envoy::config::bootstrap::v3::Bootstrap& bootstrap) {
+      const auto& ip = *address->ip();
+      auto* resources = bootstrap.mutable_static_resources();
+      auto* cluster = resources->add_clusters();
+      *cluster = ConfigHelper::buildStaticCluster("ingress-hop", ip.port(), ip.addressAsString());
+      cluster->clear_typed_extension_protocol_options(); // Use HTTP/1.
+      auto* ingress = resources->add_listeners();
+      *ingress = resources->listeners(0);
+      ingress->set_name("ingress");
+      ingress->mutable_address()->mutable_socket_address()->set_port_value(ip.port());
+    });
+    configureHcm([](auto& hcm) {
+      hcm.mutable_route_config()
+          ->mutable_virtual_hosts(0)
+          ->mutable_routes(0)
+          ->mutable_route()
+          ->set_cluster("ingress-hop");
+    });
+  }
+
+  void configureHops(TestBpfMetadata::HttpTransparency egress,
+                     TestBpfMetadata::HttpTransparency ingress) {
+    configure(egress, false, 0);
+    configure(ingress, true, 1);
+  }
+
+  void initialize() override {
+    HttpTransparencyIntegrationTest::initialize();
+    ingress_listener_socket_.reset();
+  }
+
+  std::optional<std::string> egressRequestId() { return loggedRequestId(false); }
+  std::optional<std::string> ingressRequestId() { return loggedRequestId(true); }
+
+  void expectRequestIdAtBothHops(const std::string& request_id) {
+    EXPECT_EQ(request_id, egressRequestId());
+    EXPECT_EQ(request_id, ingressRequestId());
+  }
+
+private:
+  std::optional<std::string> loggedRequestId(bool ingress) {
+    const auto entry = accessLogServer_.waitForMessage([ingress](const ::cilium::LogEntry& entry) {
+      return entry.entry_type() == ::cilium::EntryType::Request && entry.is_ingress() == ingress;
+    });
+    EXPECT_TRUE(entry.has_value()) << (ingress ? "ingress" : "egress") << " hop logged no request";
+    return entry.has_value() ? getHeader(entry->http().headers(), "x-request-id") : std::nullopt;
+  }
+
+  Network::SocketPtr ingress_listener_socket_;
+};
+
+INSTANTIATE_TEST_SUITE_P(IpVersions, HttpTransparencyTwoHopTest,
+                         testing::ValuesIn(TestEnvironment::getIpVersionsForTest()));
+
+TEST_P(HttpTransparencyTwoHopTest, NoneRewritesForwardingHeaders) {
+  configureHops(TestBpfMetadata::NONE, TestBpfMetadata::NONE);
+  const auto& upstream = forwardRewritten(forwardedRequest("/allowed"));
+
+  EXPECT_TRUE(upstream.get(StashHeader).empty());
+  EXPECT_THAT(egressRequestId(), testing::Optional(testing::Ne(upstream.getRequestIdValue())));
+  EXPECT_EQ(ingressRequestId(), upstream.getRequestIdValue());
+}
+
+TEST_P(HttpTransparencyTwoHopTest, NoneAddsForwardingHeaders) {
+  configureHops(TestBpfMetadata::NONE, TestBpfMetadata::NONE);
+  const auto& upstream = forwardRewritten(bareRequest("/allowed"));
+
+  EXPECT_TRUE(upstream.get(StashHeader).empty());
+  EXPECT_THAT(egressRequestId(), testing::Optional(testing::Ne(upstream.getRequestIdValue())));
+  EXPECT_EQ(ingressRequestId(), upstream.getRequestIdValue());
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TracePreservesForwardingHeaders) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::TRACE);
+  forwardPreserved(forwardedRequest("/allowed"));
+  expectRequestIdAtBothHops("client-request-id");
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TraceCarriesGeneratedMissingRequestId) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::TRACE);
+  expectRequestIdAtBothHops(forwardGeneratingRequestId(requestWithoutId()));
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TraceCarriesGeneratedEmptyRequestId) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::TRACE);
+  expectRequestIdAtBothHops(forwardGeneratingRequestId(requestWithEmptyId()));
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TraceKeepsAbsentHeadersAbsent) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::TRACE);
+  expectRequestIdAtBothHops(forwardGeneratingRequestId(bareRequest("/allowed")));
+}
+
+TEST_P(HttpTransparencyTwoHopTest, FullPreservesForwardingHeaders) {
+  configureHops(TestBpfMetadata::FULL, TestBpfMetadata::FULL);
+  forwardPreserved(forwardedRequest("/allowed"));
+  expectRequestIdAtBothHops("client-request-id");
+}
+
+TEST_P(HttpTransparencyTwoHopTest, FullKeepsAbsentHeadersAbsent) {
+  configureHops(TestBpfMetadata::FULL, TestBpfMetadata::FULL);
+  forwardPreserved(bareRequest("/allowed"));
+  EXPECT_EQ(std::nullopt, egressRequestId());
+  EXPECT_EQ(std::nullopt, ingressRequestId());
+}
+
+TEST_P(HttpTransparencyTwoHopTest, FullPassesEmptyRequestId) {
+  configureHops(TestBpfMetadata::FULL, TestBpfMetadata::FULL);
+  forwardPreserved(requestWithEmptyId());
+}
+
+TEST_P(HttpTransparencyTwoHopTest, NoneThenTraceKeepsFirstHopRewrite) {
+  configureHops(TestBpfMetadata::NONE, TestBpfMetadata::TRACE);
+  const auto& upstream = forwardRewritten(forwardedRequest("/allowed"));
+
+  EXPECT_TRUE(upstream.get(StashHeader).empty());
+  expectRequestIdAtBothHops(std::string(upstream.getRequestIdValue()));
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TraceThenNoneSecondHopRewrites) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::NONE);
+  const auto& upstream = forwardRewritten(forwardedRequest("/allowed"));
+
+  EXPECT_TRUE(upstream.get(StashHeader).empty());
+  EXPECT_EQ("client-request-id", egressRequestId());
+  EXPECT_EQ(ingressRequestId(), upstream.getRequestIdValue());
+}
+
+TEST_P(HttpTransparencyTwoHopTest, TraceThenFullKeepsFirstHopRequestId) {
+  configureHops(TestBpfMetadata::TRACE, TestBpfMetadata::FULL);
+  expectRequestIdAtBothHops(forwardGeneratingRequestId(requestWithoutId()));
+}
+
+TEST_P(HttpTransparencyTwoHopTest, FullThenTraceGeneratesRequestIdAtSecondHop) {
+  configureHops(TestBpfMetadata::FULL, TestBpfMetadata::TRACE);
+  const auto request_id = forwardGeneratingRequestId(requestWithoutId());
+
+  EXPECT_EQ(std::nullopt, egressRequestId());
+  EXPECT_EQ(request_id, ingressRequestId());
 }
 
 } // namespace Envoy

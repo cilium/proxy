@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,6 +23,9 @@ public:
   void clear();
   std::optional<::cilium::LogEntry>
   waitForMessage(::cilium::EntryType entry_type,
+                 std::chrono::milliseconds timeout = TestUtility::DefaultTimeout);
+  std::optional<::cilium::LogEntry>
+  waitForMessage(const std::function<bool(const ::cilium::LogEntry&)>& match,
                  std::chrono::milliseconds timeout = TestUtility::DefaultTimeout);
 
   template <typename P>
