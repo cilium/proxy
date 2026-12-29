@@ -1,4 +1,4 @@
-From 706be304d134e04851b660c68f8a2f6e1abbb67d Mon Sep 17 00:00:00 2001
+From 8608a69e31fcee6319d8daf8ea8fc46b111e3cdb Mon Sep 17 00:00:00 2001
 From: Tam Mach <sayboras@yahoo.com>
 Date: Wed, 19 Mar 2025 21:07:05 +1100
 Subject: [PATCH 5/8] Expose HTTP Header matcher attribute
@@ -9,7 +9,7 @@ Signed-off-by: Tam Mach <sayboras@yahoo.com>
  1 file changed, 15 insertions(+), 13 deletions(-)
 
 diff --git a/source/common/http/header_utility.h b/source/common/http/header_utility.h
-index 6255187202..d00a859c35 100644
+index 9bf8ed1df0..015b5e162e 100644
 --- a/source/common/http/header_utility.h
 +++ b/source/common/http/header_utility.h
 @@ -98,7 +98,6 @@ public:
@@ -140,5 +140,5 @@ index 6255187202..d00a859c35 100644
  
    using HeaderDataPtr = std::unique_ptr<HeaderMatcher>;
 -- 
-2.56.0
+2.98.0
 

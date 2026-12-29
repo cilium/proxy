@@ -1,4 +1,4 @@
-From d723c6604233e2c398103104a95cef33a8477b2e Mon Sep 17 00:00:00 2001
+From 2eadd9bf863c4db3ef198c23a50ceaba0dbbc0b9 Mon Sep 17 00:00:00 2001
 From: Jarno Rajahalme <jarno@isovalent.com>
 Date: Mon, 5 May 2025 11:15:52 +1000
 Subject: [PATCH 1/8] network: Add callback for upstream authorization
@@ -42,10 +42,10 @@ Signed-off-by: Jarno Rajahalme <jarno@isovalent.com>
  15 files changed, 124 insertions(+)
 
 diff --git a/envoy/http/filter.h b/envoy/http/filter.h
-index dfc1c9c45b..cd58840ccc 100644
+index 6bfcf44343..d3bb90e2b1 100644
 --- a/envoy/http/filter.h
 +++ b/envoy/http/filter.h
-@@ -929,6 +929,14 @@ public:
+@@ -1047,6 +1047,14 @@ public:
    virtual OptRef<const Upstream::LoadBalancerContext::OverrideHost>
    upstreamOverrideHost() const PURE;
  
@@ -61,7 +61,7 @@ index dfc1c9c45b..cd58840ccc 100644
     * @return true if the filter should shed load based on the system pressure, typically memory.
     */
 diff --git a/envoy/network/filter.h b/envoy/network/filter.h
-index acd892d926..01c5156c7b 100644
+index 9aa5acedfa..a0c7ee94c2 100644
 --- a/envoy/network/filter.h
 +++ b/envoy/network/filter.h
 @@ -162,6 +162,22 @@ public:
@@ -87,7 +87,7 @@ index acd892d926..01c5156c7b 100644
  /**
   * Callbacks used by individual read filter instances to communicate with the filter manager.
   */
-@@ -228,6 +244,18 @@ public:
+@@ -232,6 +248,18 @@ public:
     */
    virtual bool startUpstreamSecureTransport() PURE;
  
@@ -107,10 +107,10 @@ index acd892d926..01c5156c7b 100644
     * Control the filter close status for read filters.
     *
 diff --git a/envoy/tcp/upstream.h b/envoy/tcp/upstream.h
-index 78ba8b8c6a..1daa0e1fa9 100644
+index cbfc504706..c632aff8f9 100644
 --- a/envoy/tcp/upstream.h
 +++ b/envoy/tcp/upstream.h
-@@ -84,6 +84,11 @@ public:
+@@ -87,6 +87,11 @@ public:
     * @param callbacks callbacks to communicate stream failure or creation on.
     */
    virtual void newStream(GenericConnectionPoolCallbacks& callbacks) PURE;
@@ -123,10 +123,10 @@ index 78ba8b8c6a..1daa0e1fa9 100644
  
  // An API for the UpstreamRequest to get callbacks from either an HTTP or TCP
 diff --git a/source/common/http/async_client_impl.h b/source/common/http/async_client_impl.h
-index 44178c078f..524c85b9b6 100644
+index acc35749c3..300ae068ba 100644
 --- a/source/common/http/async_client_impl.h
 +++ b/source/common/http/async_client_impl.h
-@@ -277,6 +277,11 @@ private:
+@@ -305,6 +305,11 @@ private:
    ResponseHeaderMapOptRef responseHeaders() override { return {}; }
    ResponseTrailerMapOptRef responseTrailers() override { return {}; }
  
@@ -139,10 +139,10 @@ index 44178c078f..524c85b9b6 100644
    void dumpState(std::ostream& os, int indent_level) const override {
      const char* spaces = spacesForLevel(indent_level);
 diff --git a/source/common/http/conn_manager_impl.h b/source/common/http/conn_manager_impl.h
-index e71be649e6..7924870492 100644
+index 0cf2d92d26..bf7fc48812 100644
 --- a/source/common/http/conn_manager_impl.h
 +++ b/source/common/http/conn_manager_impl.h
-@@ -354,6 +354,12 @@ private:
+@@ -356,6 +356,12 @@ private:
      }
  
      std::optional<Router::ConfigConstSharedPtr> routeConfig();
@@ -156,10 +156,10 @@ index e71be649e6..7924870492 100644
  
      // Updates the snapped_route_config_ (by reselecting scoped route configuration), if a scope is
 diff --git a/source/common/http/filter_manager.cc b/source/common/http/filter_manager.cc
-index 881e2096ca..23ab2ff48d 100644
+index c5992902e2..278bc25f0d 100644
 --- a/source/common/http/filter_manager.cc
 +++ b/source/common/http/filter_manager.cc
-@@ -2154,5 +2154,10 @@ ActiveStreamDecoderFilter::upstreamOverrideHost() const {
+@@ -2614,5 +2614,10 @@ ActiveStreamDecoderFilter::upstreamOverrideHost() const {
    return parent_.upstream_override_host_;
  }
  
@@ -171,10 +171,10 @@ index 881e2096ca..23ab2ff48d 100644
  } // namespace Http
  } // namespace Envoy
 diff --git a/source/common/http/filter_manager.h b/source/common/http/filter_manager.h
-index 2d8588fb9f..d4447cc5ad 100644
+index 415e0ca672..08fd1ef624 100644
 --- a/source/common/http/filter_manager.h
 +++ b/source/common/http/filter_manager.h
-@@ -311,6 +311,8 @@ struct ActiveStreamDecoderFilter : public ActiveStreamFilterBase,
+@@ -411,6 +411,8 @@ struct ActiveStreamDecoderFilter : public ActiveStreamFilterBase,
    void setUpstreamOverrideHost(Upstream::LoadBalancerContext::OverrideHost) override;
    OptRef<const Upstream::LoadBalancerContext::OverrideHost> upstreamOverrideHost() const override;
    bool shouldLoadShed() const override;
@@ -183,7 +183,7 @@ index 2d8588fb9f..d4447cc5ad 100644
    void sendGoAwayAndClose(bool graceful = false) override;
  
    // Each decoder filter instance checks if the request passed to the filter is gRPC
-@@ -607,6 +609,12 @@ public:
+@@ -704,6 +706,12 @@ public:
     * This is used for HTTP/1.1 codec.
     */
    virtual bool isHalfCloseEnabled() PURE;
@@ -197,10 +197,10 @@ index 2d8588fb9f..d4447cc5ad 100644
  
  /**
 diff --git a/source/common/network/filter_manager_impl.h b/source/common/network/filter_manager_impl.h
-index 2ba07db2fa..962dbb3d63 100644
+index d9e04d6e62..95ecf51251 100644
 --- a/source/common/network/filter_manager_impl.h
 +++ b/source/common/network/filter_manager_impl.h
-@@ -175,6 +175,13 @@ private:
+@@ -178,6 +178,13 @@ private:
        parent_.host_description_ = host;
      }
      bool startUpstreamSecureTransport() override { return parent_.startUpstreamSecureTransport(); }
@@ -214,7 +214,7 @@ index 2ba07db2fa..962dbb3d63 100644
  
      FilterManagerImpl& parent_;
      ReadFilterSharedPtr filter_;
-@@ -216,6 +223,20 @@ private:
+@@ -225,6 +232,20 @@ private:
    FilterStatus onWrite(ActiveWriteFilter* filter, WriteBufferSource& buffer_source);
    void onResumeWriting(ActiveWriteFilter* filter, WriteBufferSource& buffer_source);
  
@@ -236,10 +236,10 @@ index 2ba07db2fa..962dbb3d63 100644
    const ConnectionSocket& socket_;
    Upstream::HostDescriptionConstSharedPtr host_description_;
 diff --git a/source/common/router/router.cc b/source/common/router/router.cc
-index 375298f6f0..5fe5c7cbeb 100644
+index 729de0094f..b88b24eb80 100644
 --- a/source/common/router/router.cc
 +++ b/source/common/router/router.cc
-@@ -821,6 +821,14 @@ bool Filter::continueDecodeHeaders(Http::RequestHeaderMap& headers, bool end_str
+@@ -839,6 +839,14 @@ bool Filter::continueDecodeHeaders(Http::RequestHeaderMap& headers, bool end_str
      return false;
    }
  
@@ -255,10 +255,10 @@ index 375298f6f0..5fe5c7cbeb 100644
    const Http::HeaderEntry* header_max_stream_duration_entry =
        headers.EnvoyUpstreamStreamDurationMs();
 diff --git a/source/common/router/upstream_request.h b/source/common/router/upstream_request.h
-index b6245d21a4..4c1f0375eb 100644
+index 6d9d0e9f35..be719c7da8 100644
 --- a/source/common/router/upstream_request.h
 +++ b/source/common/router/upstream_request.h
-@@ -363,6 +363,11 @@ public:
+@@ -414,6 +414,11 @@ public:
    }
    OptRef<UpstreamStreamFilterCallbacks> upstreamCallbacks() override { return {*this}; }
  
@@ -269,12 +269,12 @@ index b6245d21a4..4c1f0375eb 100644
 +
    // Http::UpstreamStreamFilterCallbacks
    StreamInfo::StreamInfo& upstreamStreamInfo() override { return upstream_request_.streamInfo(); }
-   OptRef<Http::WebTransportSession> downstreamWebTransportSession() override;
+   StreamInfo::StreamInfo& downstreamStreamInfo() override {
 diff --git a/source/common/tcp_proxy/tcp_proxy.cc b/source/common/tcp_proxy/tcp_proxy.cc
-index 58a6865683..0b55421559 100644
+index ee50075c86..c3679781cc 100644
 --- a/source/common/tcp_proxy/tcp_proxy.cc
 +++ b/source/common/tcp_proxy/tcp_proxy.cc
-@@ -885,6 +885,13 @@ bool Filter::maybeTunnel(Upstream::ThreadLocalCluster& cluster) {
+@@ -886,6 +886,13 @@ bool Filter::maybeTunnel(Upstream::ThreadLocalCluster& cluster) {
          upstream_decoder_filter_callbacks_, getStreamInfo());
    }
    if (generic_conn_pool_) {
@@ -289,10 +289,10 @@ index 58a6865683..0b55421559 100644
      connect_attempts_++;
      getStreamInfo().setAttemptCount(connect_attempts_);
 diff --git a/source/common/tcp_proxy/tcp_proxy.h b/source/common/tcp_proxy/tcp_proxy.h
-index a6e3b16aaf..a875a6968d 100644
+index bd3234dac0..989bf880e0 100644
 --- a/source/common/tcp_proxy/tcp_proxy.h
 +++ b/source/common/tcp_proxy/tcp_proxy.h
-@@ -655,6 +655,10 @@ public:
+@@ -660,6 +660,10 @@ public:
        return {};
      }
      bool shouldLoadShed() const override { return false; }
@@ -303,7 +303,7 @@ index a6e3b16aaf..a875a6968d 100644
      void restoreContextOnContinue(ScopeTrackedObjectStack& tracked_object_stack) override {
        tracked_object_stack.add(*this);
      }
-@@ -703,6 +707,7 @@ protected:
+@@ -708,6 +712,7 @@ protected:
      NoHealthyUpstream,
      ResourceLimitExceeded,
      NoRoute,
@@ -312,10 +312,10 @@ index a6e3b16aaf..a875a6968d 100644
  
    // Callbacks for different error and success states during connection establishment
 diff --git a/source/common/tcp_proxy/upstream.cc b/source/common/tcp_proxy/upstream.cc
-index 46dfd944f8..e912ac6a7a 100644
+index 6c4583fd60..9227ad8a5b 100644
 --- a/source/common/tcp_proxy/upstream.cc
 +++ b/source/common/tcp_proxy/upstream.cc
-@@ -356,6 +356,10 @@ void TcpConnPool::newStream(GenericConnectionPoolCallbacks& callbacks) {
+@@ -350,6 +350,10 @@ void TcpConnPool::newStream(GenericConnectionPoolCallbacks& callbacks) {
    }
  }
  
@@ -326,7 +326,7 @@ index 46dfd944f8..e912ac6a7a 100644
  void TcpConnPool::onPoolFailure(ConnectionPool::PoolFailureReason reason,
                                  absl::string_view failure_reason,
                                  Upstream::HostDescriptionConstSharedPtr host) {
-@@ -463,6 +467,10 @@ void HttpConnPool::newStream(GenericConnectionPoolCallbacks& callbacks) {
+@@ -457,6 +461,10 @@ void HttpConnPool::newStream(GenericConnectionPoolCallbacks& callbacks) {
    }
  }
  
@@ -338,7 +338,7 @@ index 46dfd944f8..e912ac6a7a 100644
                                   absl::string_view failure_reason,
                                   Upstream::HostDescriptionConstSharedPtr host) {
 diff --git a/source/common/tcp_proxy/upstream.h b/source/common/tcp_proxy/upstream.h
-index 4d9e240c4c..d33e646d8c 100644
+index 0dd83077c5..d2068e05b4 100644
 --- a/source/common/tcp_proxy/upstream.h
 +++ b/source/common/tcp_proxy/upstream.h
 @@ -42,6 +42,7 @@ public:
@@ -372,5 +372,5 @@ index ae2f60b787..427e8ceb54 100644
      // Synthetic class that acts as a stub for the connection backing the
      // Network::ReadFilterCallbacks.
 -- 
-2.56.0
+2.98.0
 

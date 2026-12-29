@@ -1,4 +1,4 @@
-From 3b6df43474f58458989be37dd69168d68a37ebac Mon Sep 17 00:00:00 2001
+From df92252fe72e4e01c4c2ae9387c3db4282b53755 Mon Sep 17 00:00:00 2001
 From: Jarno Rajahalme <jarno@isovalent.com>
 Date: Mon, 14 Aug 2023 10:01:21 +0300
 Subject: [PATCH 2/8] listener: add socket options
@@ -16,10 +16,10 @@ Signed-off-by: Jarno Rajahalme <jarno@isovalent.com>
  6 files changed, 27 insertions(+)
 
 diff --git a/envoy/server/factory_context.h b/envoy/server/factory_context.h
-index e9fcd320fe..a11f7d8730 100644
+index bbbe8490b8..d9ea6809de 100644
 --- a/envoy/server/factory_context.h
 +++ b/envoy/server/factory_context.h
-@@ -363,6 +363,11 @@ public:
+@@ -373,6 +373,11 @@ public:
     * @return ListenerInfo description of the listener.
     */
    virtual const Network::ListenerInfo& listenerInfo() const PURE;
@@ -32,10 +32,10 @@ index e9fcd320fe..a11f7d8730 100644
  
  /**
 diff --git a/source/common/listener_manager/listener_impl.cc b/source/common/listener_manager/listener_impl.cc
-index 48e6618289..a6cba58fa5 100644
+index 1e96f9ff8d..53025fb8dc 100644
 --- a/source/common/listener_manager/listener_impl.cc
 +++ b/source/common/listener_manager/listener_impl.cc
-@@ -1121,6 +1121,9 @@ Stats::Scope& PerListenerFactoryContextImpl::prefixedScope() {
+@@ -1236,6 +1236,9 @@ Stats::Scope& PerListenerFactoryContextImpl::prefixedScope() {
  Stats::Scope& PerListenerFactoryContextImpl::listenerScope() {
    return listener_factory_context_base_->listenerScope();
  }
@@ -46,10 +46,10 @@ index 48e6618289..a6cba58fa5 100644
  
  bool ListenerImpl::createNetworkFilterChain(
 diff --git a/source/common/listener_manager/listener_impl.h b/source/common/listener_manager/listener_impl.h
-index aa3f531993..978f6f04f8 100644
+index b774198dcf..24104d8fcf 100644
 --- a/source/common/listener_manager/listener_impl.h
 +++ b/source/common/listener_manager/listener_impl.h
-@@ -195,6 +195,8 @@ public:
+@@ -235,6 +235,8 @@ public:
    Stats::Scope& prefixedScope() override;
    Stats::Scope& listenerScope() override;
  
@@ -58,9 +58,9 @@ index aa3f531993..978f6f04f8 100644
    ListenerFactoryContextBaseImpl& parentFactoryContext() { return *listener_factory_context_base_; }
    friend class ListenerImpl;
  
-@@ -346,6 +348,13 @@ public:
-   // FilterChainUpdateCallbacks
+@@ -456,6 +458,13 @@ public:
    void drainFilterChain(Network::DrainableFilterChainSharedPtr draining) override;
+   std::optional<uint64_t> fcdsDrainKey() const override { return listenerTag(); }
  
 +  void addListenSocketOptions(const Network::Socket::OptionsSharedPtr& append_options) {
 +    for (std::vector<Network::Address::InstanceConstSharedPtr>::size_type i = 0;
@@ -123,5 +123,5 @@ index cf2d40afac..ca3051a159 100644
    MOCK_METHOD(const Network::DrainDecision&, drainDecision, ());
    MOCK_METHOD(Init::Manager&, initManager, ());
 -- 
-2.56.0
+2.98.0
 
