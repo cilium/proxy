@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+option go_package = "github.com/cilium/proxy/go/cilium/api;cilium";
+
+package cilium;
+
+// Early header mutation extension that records the forwarding headers as received, for BpfMetadata
+// http_transparency TRACE and FULL. The cilium.l7policy filter restores them, which undoes edits
+// made to them in between by later early header mutations or earlier HTTP filters. List it last, and
+// only where cilium.l7policy runs.
+message HttpTransparencyCapture {
+}

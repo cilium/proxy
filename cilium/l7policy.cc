@@ -34,9 +34,11 @@
 #include "absl/strings/string_view.h"
 #include "cilium/accesslog.h"
 #include "cilium/api/accesslog.pb.h"
+#include "cilium/api/bpf_metadata.pb.h"
 #include "cilium/api/l7policy.pb.h"
 #include "cilium/api/l7policy.pb.validate.h" // IWYU pragma: keep
 #include "cilium/filter_state_cilium_policy.h"
+#include "cilium/http_transparency.h"
 
 namespace Envoy {
 namespace Cilium {
@@ -175,6 +177,11 @@ Http::FilterHeadersStatus AccessFilter::decodeHeaders(Http::RequestHeaderMap& he
 
   ENVOY_CONN_LOG(debug, "cilium.l7policy: {} decodeHeaders()", conn.ref(),
                  config_->is_upstream_ ? "upstream" : "downstream");
+
+  if (policy_fs->http_transparency_ != ::cilium::NONE && !restoreForwardingHeaders(headers)) {
+    ENVOY_CONN_LOG(debug, "cilium.l7policy: no captured forwarding headers left to restore",
+                   conn.ref());
+  }
 
   // Handle downstream case first
   if (!config_->is_upstream_) {

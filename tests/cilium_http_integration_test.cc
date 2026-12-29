@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,7 +13,10 @@
 #include <vector>
 
 #include "envoy/common/exception.h"
+#include "envoy/config/bootstrap/v3/bootstrap.pb.h"
 #include "envoy/config/core/v3/config_source.pb.h"
+#include "envoy/extensions/filters/network/http_connection_manager/v3/http_connection_manager.pb.h"
+#include "envoy/http/header_map.h"
 #include "envoy/network/address.h"
 #include "envoy/service/discovery/v3/discovery.pb.h"
 
@@ -23,8 +27,10 @@
 #include "source/common/protobuf/message_validator_impl.h"
 #include "source/common/protobuf/utility.h"
 
+#include "test/config/utility.h"
 #include "test/integration/http_integration.h"
 #include "test/test_common/environment.h"
+#include "test/test_common/network_utility.h"
 #include "test/test_common/utility.h"
 
 #include "absl/time/clock.h"
@@ -33,7 +39,9 @@
 #include "cilium/host_map.h"
 #include "cilium/secret_watcher.h"
 #include "tests/bpf_metadata.h" // host_map_config
+#include "tests/bpf_metadata.pb.h"
 #include "tests/cilium_http_integration.h"
+#include "tests/http_transparency_util.h"
 
 namespace Envoy {
 
@@ -269,6 +277,10 @@ static_resources:
           codec_type: auto
           use_remote_address: true
           skip_xff_append: true
+          early_header_mutation_extensions:
+          - name: cilium.http_transparency
+            typed_config:
+              "@type": type.googleapis.com/cilium.HttpTransparencyCapture
           http_filters:
           - name: test_l7policy
             typed_config:
@@ -1276,6 +1288,184 @@ TEST_P(SDSIntegrationTest, TestMissingSDSSecretOnUpdate) {
 
     return http.rejected_headers_size() == 0 && http.missing_headers_size() == 0;
   }));
+}
+
+// params: destination port number
+const std::string HTTP_TRANSPARENCY_POLICY_fmt = R"EOF(version_info: "0"
+resources:
+- "@type": type.googleapis.com/cilium.NetworkPolicy
+  endpoint_ips:
+  - '{{ ntop_ip_loopback_address }}'
+  endpoint_id: 3
+  ingress_per_port_policies: &policies
+  - port: {0}
+    rules:
+    - remote_policies: [ 1 ]
+      http_rules:
+        http_rules:
+        - headers:
+          - name: ':path'
+            exact_match: '/allowed'
+        - headers:
+          - name: ':path'
+            exact_match: '/edited'
+          header_matches:
+          - name: 'x-forwarded-proto'
+            value: 'https'
+            mismatch_action: REPLACE_ON_MISMATCH
+          - name: 'x-envoy-external-address'
+            value: '192.0.2.1'
+            mismatch_action: ADD_ON_MISMATCH
+  egress_per_port_policies: *policies
+)EOF";
+
+using ::cilium::TestBpfMetadata;
+
+class HttpTransparencyIntegrationTest : public CiliumIntegrationTest {
+public:
+  HttpTransparencyIntegrationTest() { host_map_config = EGRESS_HOST_MAP_CONFIG; }
+
+  std::string testPolicyFmt() override {
+    return TestEnvironment::substitute(HTTP_TRANSPARENCY_POLICY_fmt, GetParam());
+  }
+
+  void configure(TestBpfMetadata::HttpTransparency mode, bool is_ingress = true, int listener = 0) {
+    config_helper_.addConfigModifier([=](envoy::config::bootstrap::v3::Bootstrap& bootstrap) {
+      editBpfMetadata(bootstrap, listener, [=](TestBpfMetadata& config) {
+        config.set_is_ingress(is_ingress);
+        config.set_http_transparency(mode);
+      });
+    });
+  }
+
+  void configureHcm(const std::function<void(ConfigHelper::HttpConnectionManager&)>& edit) {
+    config_helper_.addFilterConfigModifier<ConfigHelper::HttpConnectionManager>(
+        "envoy.http_connection_manager", [edit](Protobuf::Message& hcm) {
+          edit(dynamic_cast<ConfigHelper::HttpConnectionManager&>(hcm));
+        });
+  }
+
+  void forwardPreserved(const Http::TestRequestHeaderMapImpl& request) {
+    expectPreserved(request, forward(request));
+  }
+
+  const Http::RequestHeaderMap& forwardRewritten(const Http::TestRequestHeaderMapImpl& request) {
+    const auto& upstream = forward(request);
+    expectRewritten(request, upstream, Network::Test::getLoopbackAddressString(GetParam()));
+    return upstream;
+  }
+
+  void expectPolicyHeaderEditsWin() {
+    auto request = bareRequest("/edited");
+    request.setForwardedProto("http");
+    const auto& upstream = forward(request);
+
+    EXPECT_EQ("https", upstream.getForwardedProtoValue());
+    EXPECT_EQ("192.0.2.1", upstream.getEnvoyExternalAddressValue());
+  }
+
+  static Http::TestRequestHeaderMapImpl requestWithEmptyId() {
+    auto request = forwardedRequest("/allowed");
+    request.setRequestId("");
+    return request;
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(IpVersions, HttpTransparencyIntegrationTest,
+                         testing::ValuesIn(TestEnvironment::getIpVersionsForTest()));
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressPreservesForwardingHeaders) {
+  configure(TestBpfMetadata::FULL);
+  forwardPreserved(forwardedRequest("/allowed"));
+  EXPECT_TRUE(expectAccessLogRequestTo([](const ::cilium::LogEntry& entry) {
+    const auto& http = entry.http();
+    return http.scheme() == "https" &&
+           hasHeader(http.headers(), "x-envoy-external-address", "198.51.100.7") &&
+           hasHeader(http.headers(), "x-envoy-internal", "true") &&
+           hasHeader(http.headers(), "x-forwarded-for", "203.0.113.9, 198.51.100.7") &&
+           hasHeader(http.headers(), "x-request-id", "client-request-id") &&
+           !hasHeader(http.headers(), StashHeader.get());
+  }));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressKeepsAbsentHeadersAbsent) {
+  configure(TestBpfMetadata::FULL);
+  forwardPreserved(bareRequest("/allowed"));
+  EXPECT_TRUE(expectAccessLogRequestTo(
+      [](const ::cilium::LogEntry& entry) { return entry.http().scheme().empty(); }));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressPassesEmptyRequestId) {
+  configure(TestBpfMetadata::FULL);
+  forwardPreserved(requestWithEmptyId());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressPolicyHeaderEditsWin) {
+  configure(TestBpfMetadata::FULL);
+  expectPolicyHeaderEditsWin();
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressDropsClientStash) {
+  configure(TestBpfMetadata::FULL);
+  auto request = bareRequest("/allowed");
+  request.addCopy(StashHeader, "-4:true---");
+  forwardPreserved(request);
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullIngressDeniedRequest) {
+  configure(TestBpfMetadata::FULL);
+  initialize();
+  codec_client_ = makeHttpConnection(lookupPort("http"));
+  auto response = codec_client_->makeHeaderOnlyRequest(forwardedRequest("/denied"));
+  ASSERT_TRUE(response->waitForEndStream());
+
+  EXPECT_EQ("403", response->headers().getStatusValue());
+  EXPECT_TRUE(expectAccessLogDeniedTo([](const ::cilium::LogEntry& entry) {
+    const auto& headers = entry.http().headers();
+    return hasHeader(headers, "x-envoy-internal", "true") &&
+           hasHeader(headers, "x-request-id", "client-request-id") &&
+           !hasHeader(headers, StashHeader.get());
+  }));
+  EXPECT_TRUE(expectAccessLogResponseTo([](const ::cilium::LogEntry& entry) {
+    return entry.http().status() == 403 && !hasHeader(entry.http().headers(), StashHeader.get());
+  }));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullEgressPreservesForwardingHeaders) {
+  configure(TestBpfMetadata::FULL, false);
+  forwardPreserved(forwardedRequest("/allowed"));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullEgressKeepsAbsentHeadersAbsent) {
+  configure(TestBpfMetadata::FULL, false);
+  forwardPreserved(bareRequest("/allowed"));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullEgressPolicyHeaderEditsWin) {
+  configure(TestBpfMetadata::FULL, false);
+  expectPolicyHeaderEditsWin();
+}
+
+TEST_P(HttpTransparencyIntegrationTest, NoneRewritesForwardingHeaders) {
+  auto request = forwardedRequest("/allowed");
+  request.addCopy(StashHeader, "-4:true---");
+  const auto& upstream = forwardRewritten(request);
+
+  EXPECT_EQ("-4:true---", upstream.get(StashHeader)[0]->value().getStringView());
+}
+
+TEST_P(HttpTransparencyIntegrationTest, NoneAddsForwardingHeaders) {
+  forwardRewritten(bareRequest("/allowed"));
+}
+
+TEST_P(HttpTransparencyIntegrationTest, FullWithoutCaptureRewritesForwardingHeaders) {
+  configure(TestBpfMetadata::FULL);
+  configureHcm([](auto& hcm) { hcm.clear_early_header_mutation_extensions(); });
+  auto request = forwardedRequest("/allowed");
+  request.addCopy(StashHeader, "-4:true---");
+  const auto& upstream = forwardRewritten(request);
+
+  EXPECT_TRUE(upstream.get(StashHeader).empty());
 }
 
 } // namespace Envoy

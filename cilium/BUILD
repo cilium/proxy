@@ -135,6 +135,28 @@ envoy_cc_library(
 )
 
 envoy_cc_library(
+    name = "http_transparency_lib",
+    srcs = [
+        "http_transparency.cc",
+    ],
+    hdrs = [
+        "http_transparency.h",
+    ],
+    deps = [
+        "//cilium:filter_state_lib",
+        "//cilium/api:bpf_metadata_cc_proto",
+        "//cilium/api:http_transparency_cc_proto",
+        "@envoy//envoy/http:early_header_mutation_interface",
+        "@envoy//envoy/registry",
+        "@envoy//source/common/common:macros",
+        "@envoy//source/common/common:random_generator_lib",
+        "@envoy//source/common/config:utility_lib",
+        "@envoy//source/common/http:header_utility_lib",
+        "@envoy//source/common/http:headers_lib",
+    ],
+)
+
+envoy_cc_library(
     name = "l7policy_lib",
     srcs = [
         "l7policy.cc",
@@ -145,7 +167,9 @@ envoy_cc_library(
     deps = [
         "//cilium:accesslog_lib",
         "//cilium:filter_state_lib",
+        "//cilium:http_transparency_lib",
         "//cilium:network_policy_lib",
+        "//cilium/api:bpf_metadata_cc_proto",
         "//cilium/api:l7policy_cc_proto",
         "@envoy//envoy/config:subscription_interface",
         "@envoy//envoy/upstream:host_description_interface",

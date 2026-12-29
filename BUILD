@@ -29,6 +29,7 @@ envoy_cc_binary(
         "//cilium:health_check_sink_lib",
         "//cilium:bpf_metadata_lib",
         "//cilium:network_filter_lib",
+        "//cilium:http_transparency_lib",
         "//cilium:l7policy_lib",
         "//cilium:websocket_lib",
         "//cilium:tls_wrapper_lib",

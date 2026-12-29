@@ -147,6 +147,9 @@ type BpfMetadata struct {
 	// For policy listeners. Ignored on north/south L7 load balancers ('is_l7lb' without
 	// 'use_original_source_address'), such as Ingress and Gateway listeners: they are the trust edge,
 	// where clients could forge the preserved headers.
+	//
+	// TRACE and FULL have no effect without the cilium.HttpTransparencyCapture early header mutation
+	// extension in the listener's HTTP connection manager.
 	HttpTransparency HttpTransparency `protobuf:"varint,17,opt,name=http_transparency,json=httpTransparency,proto3,enum=cilium.HttpTransparency" json:"http_transparency,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
