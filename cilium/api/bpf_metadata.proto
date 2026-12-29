@@ -8,6 +8,19 @@ import "envoy/config/core/v3/config_source.proto";
 import "google/protobuf/duration.proto";
 import "validate/validate.proto";
 
+// Forwarding headers that HTTP policy passes on as received.
+enum HttpTransparency {
+  // The HTTP connection manager may rewrite or remove them.
+  NONE = 0;
+
+  // Preserves X-Forwarded-For, X-Forwarded-Proto, X-Envoy-External-Address, X-Envoy-Internal and
+  // X-Request-ID, but generates a missing or empty X-Request-ID.
+  TRACE = 1;
+
+  // As TRACE, but never generates X-Request-ID.
+  FULL = 2;
+}
+
 message BpfMetadata {
   // File system root for bpf. Bpf will not be used if left empty.
   string bpf_root = 1;
@@ -87,4 +100,9 @@ message BpfMetadata {
   // Configuration for the source of Cilium xDS updates.
   // Used for all cilium-specific xDS protocol, e.g., NPHDS, NPDS, and Secrets (SDS) therein.
   envoy.config.core.v3.ConfigSource cilium_config_source = 16;
+
+  // For policy listeners. Ignored on north/south L7 load balancers ('is_l7lb' without
+  // 'use_original_source_address'), such as Ingress and Gateway listeners: they are the trust edge,
+  // where clients could forge the preserved headers.
+  HttpTransparency http_transparency = 17;
 }

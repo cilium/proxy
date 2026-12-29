@@ -18,7 +18,9 @@
 #include "envoy/init/target.h"
 #include "envoy/init/watcher.h"
 #include "envoy/network/address.h"
+#include "envoy/network/filter.h"
 #include "envoy/network/socket.h"
+#include "envoy/stream_info/filter_state.h"
 
 #include "source/common/common/base_logger.h"
 #include "source/common/common/logger.h"
@@ -34,6 +36,7 @@
 #include "test/mocks/network/mocks.h"
 #include "test/mocks/server/listener_factory_context.h"
 #include "test/mocks/server/server_factory_context.h"
+#include "test/test_common/logging.h"
 #include "test/test_common/utility.h"
 
 #include "absl/status/status.h"
@@ -41,6 +44,7 @@
 #include "cilium/accesslog.h"
 #include "cilium/api/bpf_metadata.pb.h"
 #include "cilium/bpf_metadata.h"
+#include "cilium/filter_state_cilium_policy.h"
 #include "tests/bpf_metadata.h"
 
 using testing::Mock;
@@ -209,6 +213,18 @@ resources:
     config_->npmap_ = npmap;
   }
 
+  void expectHttpTransparency(::cilium::HttpTransparency expected) {
+    EXPECT_EQ(expected, config_->http_transparency_);
+
+    ON_CALL(callbacks_, socket()).WillByDefault(ReturnRef(socket_));
+    Cilium::BpfMetadata::Instance filter(config_);
+    EXPECT_EQ(Network::FilterStatus::Continue, filter.onAccept(callbacks_));
+    const auto* policy_fs = callbacks_.filterState().getDataReadOnly<CiliumPolicyFilterState>(
+        CiliumPolicyFilterState::key());
+    ASSERT_NE(nullptr, policy_fs);
+    EXPECT_EQ(expected, policy_fs->http_transparency_);
+  }
+
   void TearDown() override {}
 
   Api::ApiPtr api_;
@@ -222,6 +238,7 @@ resources:
   NiceMock<Network::MockConnection> conn_;
   NiceMock<Network::MockConnectionSocket> socket_;
   NiceMock<Network::MockIoHandle> io_handle_;
+  NiceMock<Network::MockListenerFilterCallbacks> callbacks_;
   Network::Socket::OptionsSharedPtr options_;
   std::list<Init::TargetHandlePtr> target_handles_;
 };
@@ -747,6 +764,49 @@ TEST_F(MetadataConfigTest, RestoreLocalAddress) {
 
   EXPECT_EQ(socket_.connectionInfoProvider().localAddress(), original_dst_address);
   EXPECT_TRUE(socket_.connectionInfoProvider().localAddressRestored());
+}
+
+TEST_F(MetadataConfigTest, HttpTransparencyTrace) {
+  ::cilium::BpfMetadata config{};
+  TestUtility::loadFromYaml("http_transparency: TRACE", config);
+
+  EXPECT_NO_THROW(initialize(config));
+  expectHttpTransparency(::cilium::TRACE);
+}
+
+TEST_F(MetadataConfigTest, HttpTransparencyUnknownIsNone) {
+  ::cilium::BpfMetadata config{};
+  config.set_http_transparency(static_cast<::cilium::HttpTransparency>(3));
+
+  EXPECT_NO_THROW(initialize(config));
+  expectHttpTransparency(::cilium::NONE);
+}
+
+TEST_F(MetadataConfigTest, HttpTransparencyIgnoredOnNorthSouthL7Lb) {
+  remote_address_ = std::make_shared<Network::Address::Ipv4Instance>("192.168.1.1", 12345);
+
+  for (const auto mode : {::cilium::TRACE, ::cilium::FULL}) {
+    ::cilium::BpfMetadata config{};
+    config.set_is_l7lb(true);
+    config.set_ipv4_source_address("10.1.1.42");
+    config.set_ipv6_source_address("face::42");
+    config.set_http_transparency(mode);
+
+    EXPECT_LOG_CONTAINS("warn", "on a north/south L7 LB", initialize(config));
+    expectHttpTransparency(::cilium::NONE);
+  }
+}
+
+TEST_F(MetadataConfigTest, HttpTransparencyKeptOnEastWestL7Lb) {
+  ::cilium::BpfMetadata config{};
+  config.set_is_l7lb(true);
+  config.set_use_original_source_address(true);
+  config.set_ipv4_source_address("10.1.1.42");
+  config.set_ipv6_source_address("face::42");
+  config.set_http_transparency(::cilium::FULL);
+
+  EXPECT_NO_THROW(initialize(config));
+  expectHttpTransparency(::cilium::FULL);
 }
 
 } // namespace

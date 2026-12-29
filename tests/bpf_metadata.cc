@@ -147,7 +147,10 @@ namespace {
 ::cilium::BpfMetadata getTestConfig(const ::cilium::TestBpfMetadata& config) {
   ::cilium::BpfMetadata test_config;
   test_config.set_is_ingress(config.is_ingress());
+  test_config.set_use_original_source_address(config.use_original_source_address());
   test_config.set_is_l7lb(config.is_l7lb());
+  test_config.set_http_transparency(
+      static_cast<::cilium::HttpTransparency>(config.http_transparency()));
   return test_config;
 }
 } // namespace
@@ -187,9 +190,9 @@ TestConfig::extractSocketMetadata(Network::ConnectionSocket& socket) {
   }
   auto port = original_dst_address->ip()->port();
 
-  return {Cilium::BpfMetadata::SocketMetadata(0, 0, source_identity, is_ingress_, is_l7lb_, port,
-                                              std::move(pod_ip), "", nullptr, nullptr, nullptr,
-                                              original_dst_address, shared_from_this(), 0, "")};
+  return {Cilium::BpfMetadata::SocketMetadata(
+      0, 0, source_identity, is_ingress_, is_l7lb_, port, std::move(pod_ip), "", nullptr, nullptr,
+      nullptr, original_dst_address, shared_from_this(), 0, "", http_transparency_)};
 }
 
 } // namespace BpfMetadata

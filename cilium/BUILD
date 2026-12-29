@@ -111,6 +111,7 @@ envoy_cc_library(
     ],
     deps = [
         "//cilium:network_policy_lib",
+        "//cilium/api:bpf_metadata_cc_proto",
         "@envoy//source/common/common:logger_lib",
     ],
 )

@@ -5,7 +5,17 @@ option go_package = "github.com/cilium/proxy/go/cilium/api;cilium";
 package cilium;
 
 message TestBpfMetadata {
+  // Copy of cilium.HttpTransparency: Envoy's descriptor generator cannot import its file, which has
+  // a proto3 optional field.
+  enum HttpTransparency {
+    NONE = 0;
+    TRACE = 1;
+    FULL = 2;
+  }
+
   // 'true' if the filter is on ingress listener, 'false' for egress listener.
   bool is_ingress = 2;
+  bool use_original_source_address = 3;
   bool is_l7lb = 4;
+  HttpTransparency http_transparency = 17;
 }
