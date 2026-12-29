@@ -26,7 +26,10 @@
 #include "test/test_common/environment.h"
 
 #include "absl/strings/str_cat.h"
-#include "benchmark/benchmark.h"
+#include "benchmark/registration.h"
+#include "benchmark/state.h"
+#include "benchmark/types.h"
+#include "benchmark/utils.h"
 #include "cilium/api/npds.pb.h"
 #include "cilium/network_policy.h"
 #include "tests/cilium_test_peer.h"
@@ -109,7 +112,7 @@ void processNpdsUpdateWith1000Policies(benchmark::State& state, bool policy_secr
       factory_context.server_factory_context_, CILIUM_XDS_API_CONFIG,
       kSharedValidationContextSdsSecret, []() {}, false);
   auto validation_context_secret =
-      std::make_unique<envoy::extensions::transport_sockets::tls::v3::Secret>();
+      Protobuf::Arena::MakeUnique<envoy::extensions::transport_sockets::tls::v3::Secret>(nullptr);
   validation_context_secret->set_name(kSharedValidationContextSdsSecret);
   validation_context_secret->mutable_validation_context()->mutable_trusted_ca()->set_inline_string(
       trusted_ca);
@@ -141,7 +144,8 @@ void processNpdsUpdateWith1000Policies(benchmark::State& state, bool policy_secr
   auto generic_secret_provider = Secret::GenericSecretSdsApi::create(
       factory_context.server_factory_context_, CILIUM_XDS_API_CONFIG, kSharedHeaderSdsSecret,
       []() {}, false);
-  auto generic_secret = std::make_unique<envoy::extensions::transport_sockets::tls::v3::Secret>();
+  auto generic_secret =
+      Protobuf::Arena::MakeUnique<envoy::extensions::transport_sockets::tls::v3::Secret>(nullptr);
   generic_secret->set_name(kSharedHeaderSdsSecret);
   generic_secret->mutable_generic_secret()->mutable_secret()->set_inline_string(
       header_secret_value);

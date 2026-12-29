@@ -185,7 +185,7 @@ public:
 
   Network::DownstreamTransportSocketFactoryPtr createUpstreamSslContext() {
     return Ssl::createFakeUpstreamSslContext(upstream_cert_name_, context_manager_,
-                                             factory_context_);
+                                             factory_context_, upstreamStatsScope());
   }
 
   void setupConnections() {
