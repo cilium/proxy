@@ -55,6 +55,7 @@ git_override(
         "//patches:0006-config-add-grpc-mux-stream-event-callback.patch",
         "//patches:0007-network-Allow-write-filters-to-consume-data-after-e.patch",
         "//patches:0008-tcp_proxy-Allow-filters-to-wait-for-upstream-close.patch",
+        "//patches:0009-runtime-Disable-unified_mux-by-default.patch",
     ],
     remote = "https://github.com/envoyproxy/envoy.git",
 )
