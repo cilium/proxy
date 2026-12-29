@@ -166,12 +166,12 @@
       ],
     },
     {
-      groupName: 'envoy 1.40.x',
+      groupName: 'envoy 1.41.x',
       matchDepNames: [
         'envoyproxy/envoy',
         'github.com/envoyproxy/go-control-plane/envoy',
       ],
-      allowedVersions: '<=1.40',
+      allowedVersions: '<=1.41',
       matchBaseBranches: [
         'main',
       ],
